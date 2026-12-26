@@ -1,0 +1,6 @@
+HACKATHON.md
+BACKEND_SPEC.md
+FRONTEND_SPEC.md
+SITE.md
+.env*
+node_modules/

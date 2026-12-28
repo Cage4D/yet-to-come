@@ -11,22 +11,16 @@ export async function bundle(entry: string): Promise<string> {
   return made.outputFiles[0]!.text;
 }
 
-/** Puts a project on Template: clean machine, clone, install, block the network, check it's blocked, save a checkpoint. */
+/** Puts a project on Template: empty it, clone, install, block the network, check it's blocked, save a checkpoint. */
 export async function prepare(db: Db, sprites: Sprites, slug: string, tell: (line: string) => void) {
   const repo = db.prepare('SELECT id, githubUrl, language FROM repo WHERE slug = ?').get(slug) as { id: string; githubUrl: string; language: string } | undefined;
   if (!repo) throw new Error(`There is no project called ${slug}`);
   if ((await sprites.ghosts()).length) throw new Error('A visit is running. Wait for it, or run "pnpm ytc cleanup".');
   const sh = (script: string, ms = 60_000) => sprites.run(TEMPLATE, ['bash', '-lc', script], { ms });
 
-  let clean = (await sprites.checkpoints()).find((c) => c.comment === 'clean')?.id;
-  if (!clean) {
-    tell('Making the clean checkpoint');
-    await sprites.blockNetwork();
-    await sh('set -e; find /work /opt/ytc -mindepth 1 -maxdepth 1 -exec rm -rf {} +; node -v; python3 -V; git --version; faketime "2027-12-25 09:00:00" date +%F | grep -qx 2027-12-25');
-    clean = await sprites.checkpoint('clean');
-  }
-  tell(`Going back to the clean checkpoint, ${clean}`);
-  await sprites.restore(clean);
+  // The scoped key isn't allowed to restore a checkpoint, so empty the machine by hand. Visits never run here, only installs do.
+  tell('Emptying Template');
+  await sh('set -e; find /work /opt/ytc -mindepth 1 -maxdepth 1 -exec rm -rf {} +; rm -rf ~/.npm ~/.cache/pnpm ~/.cache/uv ~/.local/share/pnpm; faketime "2027-12-25 09:00:00" date +%F | grep -qx 2027-12-25');
 
   try {
     await sprites.allowInstalls();

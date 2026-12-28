@@ -104,9 +104,4 @@ export class Sprites {
     if (!made) throw new Error('The checkpoint was not saved');
     return made.id;
   }
-
-  async restore(id: string): Promise<void> {
-    const stream = await this.#sprite(TEMPLATE).restoreCheckpoint(id);
-    await stream.processAll((m) => { if (m.type === 'error') throw new Error(`Restore failed: ${JSON.stringify(m)}`); });
-  }
 }

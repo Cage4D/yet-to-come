@@ -1,0 +1,2 @@
+<!-- @dsCard group="Morning" height=150 subtitle="The fix, line by line" -->
+<div class="ytc-root" data-theme="morning"><pre class="ytc-code"><del>- <span>const ENDS_ON = new Date('2027-06-30');</span></del><ins>+ const ENDS_ON = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1));</ins></pre></div>

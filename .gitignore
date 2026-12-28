@@ -1,6 +1,18 @@
+.env*
+!.env.example
+node_modules/
+
+# local-only planning files
+handoff/
 HACKATHON.md
 BACKEND_SPEC.md
 FRONTEND_SPEC.md
 SITE.md
-.env*
-node_modules/
+WORLD.md
+
+# build output and local data
+.next/
+next-env.d.ts
+*.tsbuildinfo
+data/
+*:Zone.Identifier

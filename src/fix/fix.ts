@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { addDays } from '@/core/day';
 import type { Db } from '@/db';
 import { insertVisit, newId } from '@/db/visits';
 import { formatDay } from '@/shared/dates';
@@ -12,6 +13,8 @@ import { checkPatch } from './patch';
 import { applyPatch, clearOrders, diffOf, git, withSource } from './source';
 
 const TRIES = 2;
+/** The day it broke, then every 30 days for a year, so a fix can't just move the failure. */
+export const proofDays = (from: string) => Array.from({ length: 13 }, (_, i) => addDays(from, i * 30));
 type Repo = { id: string; slug: string; name: string; githubUrl: string; presentCommit: string; isSample: number };
 type Tell = (line: string) => void;
 const repoOf = (db: Db, slug: string) => {
@@ -36,6 +39,10 @@ export function whatFailed(db: Db, before: string, after: string, key: string): 
     const lost = [...was[ghost]].filter((id) => !now[ghost].has(id));
     if (lost.length) return `"${lost[0]}" used to pass ${when} and now does not`;
   }
+  const tried = db.prepare(`SELECT payload FROM visit_event WHERE visitId = ? AND type = 'dating' ORDER BY seq`).pluck().all(after).map((p) => JSON.parse(p as string) as { triedDate: string; passed: boolean });
+  if (!tried.length) throw new Error('The copy on Template is too old to prove a fix. Prepare the project again.');
+  const bad = tried.filter((t) => !t.passed);
+  if (bad.length) return `"${key}" still fails on ${bad.slice(0, 3).map((t) => formatDay(t.triedDate)).join(', ')}${bad.length > 3 ? ` and ${bad.length - 3} more of the days we tried` : ''}`;
   return null;
 }
 
@@ -80,7 +87,7 @@ export async function proveFix({ db, machines, slug, draft, tell, onEvent, secre
       set({ status: 'proving', diff, summary });
       tell(`Changed ${checked.files.join(', ')}. Proving it on a fresh copy`);
       const proof = insertVisit(db, { id: repo.id, presentCommit: seen.commit }, 'fix_check');
-      const reason = await runVisit(db, machines, proof, onEvent, diff);
+      const reason = await runVisit(db, machines, proof, onEvent, { patch: diff, testId: finding.key, days: proofDays(finding.breaksOn ?? seen.futureDate) });
       wrong = reason ?? whatFailed(db, seen.id, proof, finding.key);
       if (!wrong) { set({ proofVisitId: proof }); tell('It holds on both dates'); return id; }
       tell(`Not good enough: ${wrong}`);
@@ -102,7 +109,7 @@ export function pullRequestText(repo: { name: string; isSample: number }, f: { t
     body: [
       f.summary,
       `**What we saw:** "${f.title}" passes today and fails when the clock is moved to ${formatDay(f.futureDate)}${f.message ? ` (\`${f.message.replaceAll('`', "'")}\`)` : ''}. ${f.breaksOn ? `The first day it fails is ${formatDay(f.breaksOn)}.` : ''}`.trim(),
-      `**Proof:** with this change, ${all ? `all ${tests}` : tests} tests pass today and on ${formatDay(f.futureDate)}, on a fresh copy with no internet.`,
+      `**Proof:** with this change, ${all ? `all ${tests}` : tests} tests pass today and on ${formatDay(f.futureDate)}, on a fresh copy with no internet. The broken test also passes on ${formatDay(f.breaksOn ?? f.futureDate)} and every 30 days for a year after that.`,
       repo.isSample ? 'This is the sample project for Yet to Come, so this stays open until 7 January 2027 to keep the demo working.' : '',
     ].filter(Boolean).join('\n\n'),
   };

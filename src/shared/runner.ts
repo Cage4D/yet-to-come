@@ -27,4 +27,6 @@ export const RunnerMessage = z.discriminatedUnion('type', [
 ]);
 export type RunnerMessage = z.infer<typeof RunnerMessage>;
 /** Given to the runner as its one argument. */
-export type VisitOrder = { runner: 'vitest' | 'jest' | 'node-test' | 'pytest'; futureDate: string; past: string; present: string; ghostSeconds?: number; proof?: boolean }; // a proof only asks whether it holds, so it skips the search for the day
+export type VisitOrder = { runner: 'vitest' | 'jest' | 'node-test' | 'pytest'; futureDate: string; past: string; present: string; ghostSeconds?: number; proof?: Proof };
+/** Given when a fix is being proven: the test it mends must pass on every one of these days too. There's no search for a day. */
+export type Proof = { testId: string; days: string[] };

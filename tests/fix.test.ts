@@ -78,6 +78,12 @@ describe('fixing what we saw', () => {
     expect(fixes()).toEqual([{ status: 'needs_human', attempts: 2 }]);
     expect(await machines.ghosts()).toEqual([]);
   }, 60_000);
+  it('refuses a fix that passes at Christmas but still fails on the day it broke', async () => {
+    const seasonal = 'const n = new Date(), ENDS_ON = new Date(Date.UTC(n.getUTCFullYear() + (n.getUTCMonth() === 11 ? 1 : 0), 5, 30));', told: (string | null)[] = [];
+    const id = await prove((r, b, last) => { told.push(last); return edit(OLD, last ? NEW : seasonal)(r, b, last); });
+    expect(told[1]).toMatch(/still fails on 30 June 2027, 30 July 2027/);
+    expect(id).toBeTruthy(); expect(db.prepare('SELECT status, attempts FROM fix').all()).toEqual([{ status: 'proving', attempts: 2 }]);
+  }, 60_000);
   it('refuses a fix that breaks another test, or touches a test', async () => {
     const said: string[] = [], drafts: Drafter[] = [async (r, b, l) => { await edit('OFFER = {}', 'OFFER = null')(r, b, l); return edit(OLD, NEW)(r, b, l); }, edit('15 : 20', '15 : 15', 'test/a.test.js')];
     let n = 0; await prove((r, b, l) => drafts[n++]!(r, b, l), (l) => said.push(l));

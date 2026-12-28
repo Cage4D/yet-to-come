@@ -45,6 +45,14 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
     if (count(now, 'passed') === 0) return say({ type: 'verdict', verdict: 'baseline_failing' });
     const later = await ghost('future', present, futureDate, christmas);
 
+    if (order.proof) {
+      const { testId, days } = order.proof, file = now.tests.find((t) => t.id === testId)?.file;
+      for (const day of file ? days : []) {
+        const report = await runTests({ runner, root: present, clock: `${day} 12:00:00`, ms, files: [file!] });
+        say({ type: 'dating', triedDate: day, passed: report.tests.some((t) => t.id === testId && t.status === 'passed') });
+      }
+    }
+
     // A failure only counts if it happens three times out of three, and the same test still passes today.
     let broken = compare(now, later).broken;
     const filesOf = (ids: string[]) => [...new Set(broken.filter((t) => ids.includes(t.id)).map((t) => t.file))];

@@ -12,7 +12,7 @@ Failure: ${b.message ?? 'no message'}
 ${b.breaksOn ? `First day it fails: ${formatDay(b.breaksOn)}` : 'We could not find the exact first day.'}
 ${b.file ? `Where it fails: ${b.file}${b.line ? `, line ${b.line}` : ''}${b.code ? `: ${b.code}` : ''}` : ''}
 
-Edit the source so the test passes today, on ${formatDay(b.futureDate)}, and in the years after, without anyone having to update a date again.
+Edit the source so the test passes on every day of every year from today on, not only on ${formatDay(b.futureDate)}, without anyone having to update a date again.
 - Make the smallest change that does this. Change one line if one line is enough.
 - Keep what the code means. Something that ends must still end, on a date a reader would expect: never remove a limit, switch off a check or use a far-off date.
 - Keep every name and export. Work in UTC. Add no dependencies, files or comments.

@@ -82,7 +82,7 @@ export async function proveFix({ db, machines, slug, draft, tell, onEvent, secre
         return { diff: await diffOf(root), summary: plain(said) };
       });
       const checked = checkPatch(diff, secrets);
-      if ('refused' in checked) { wrong = checked.refused; tell(`Refused: ${wrong}`); continue; }
+      if ('refused' in checked) { wrong = checked.refused; tell(`Refused: ${wrong}. Claude said: ${summary}`); continue; }
 
       set({ status: 'proving', diff, summary });
       tell(`Changed ${checked.files.join(', ')}. Proving it on a fresh copy`);

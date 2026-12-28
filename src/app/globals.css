@@ -1,0 +1,30 @@
+/* Tokens, fonts and parts come straight from the design system. Only layout glue lives here. */
+@import '../../docs/design-system/tokens.css';
+@import '../../docs/design-system/components/bundle.css';
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--ground); color: var(--ink); font: 400 18px/1.5 var(--font-text); }
+a.ytc-name { color: inherit; text-decoration: none; display: inline-flex; align-items: center; min-height: var(--control-min); }
+.ytc-nav .ytc-link { min-width: var(--control-min); justify-content: center; }
+.ytc-credit { color: inherit; }
+.ytc-name:focus-visible, .ytc-credit:focus-visible, .ytc-log:focus-visible, .ytc-code:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.ytc-title:focus, .ytc-heading:focus, .ytc-stone h2:focus { outline: 0; }
+.ytc-title-space { margin-bottom: var(--space-5); }
+.ytc-measure { max-width: var(--measure-art); }
+.ytc-repos > legend { margin-bottom: var(--space-4); padding: 0; }
+.ytc-row-heading { margin: 0; font: inherit; }
+.ytc-row[disabled] { cursor: default; }
+.ytc-ghost[data-status='active'] .ytc-row[disabled] { color: inherit; }
+.ytc-only-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ytc-page { padding: var(--space-4) clamp(20px, 3.6vw, var(--page-x)) var(--space-6); min-height: 100vh; }
+.ytc-page > main { padding-top: var(--space-7); }
+
+/* The stone's words, sized as the design system sizes its h3. */
+.ytc-grave { display: grid; gap: 28px; justify-items: center; }
+.ytc-stone { width: min(400px, 100%); aspect-ratio: 961 / 1147; background-image: url('/art/gravestone.webp'); }
+.ytc-stone h2 { font: 400 24px/1.1 var(--font-display); margin: 0; overflow-wrap: anywhere; }
+/* Break after the equals sign, as the design does, so a date never splits. */
+.ytc-stone pre { margin-inline: 0; overflow-wrap: anywhere; }
+.ytc-stone pre span { display: inline-block; max-width: 100%; }
+@media (max-width: 640px) { .ytc-stone h2 { font-size: 20px; } }

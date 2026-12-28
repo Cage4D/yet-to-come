@@ -1,0 +1,4 @@
+.dev { background: var(--ground); }
+.dev > header { padding: var(--space-4) 32px; }
+.dev section.dev-part { border-top: 1px solid var(--rule-strong); }
+.dev .dev-label { font: 400 15px/1.4 var(--font-code); padding: var(--space-2) 32px; }

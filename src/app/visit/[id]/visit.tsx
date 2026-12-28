@@ -26,7 +26,7 @@ function spoken(view: VisitView): string {
   if (view.errorCode) return WENT_WRONG[view.errorCode];
   if (view.differences.length) return 'Same test, two dates. It passes today and fails next Christmas. Finding the day it breaks.';
   const ghost = [...GHOSTS].reverse().find((g) => view.ghosts[g].status !== 'waiting');
-  if (!ghost) return '';
+  if (!ghost) return 'Calling the ghosts…';
   const { status, counts } = view.ghosts[ghost];
   return counts ? `${NAME[ghost]} finished. ${counts.passed} pass, ${counts.failed} fail.` : status === 'active' ? `${NAME[ghost]} is running.` : '';
 }
@@ -109,6 +109,7 @@ export function Visit({ first }: { first: VisitDetail }) {
   const shown = finding ? { testName: finding.title, message: finding.message } : view.differences[0];
   const canWake = Boolean(fix?.proof && fix.pullRequestUrl && fix.summary);
   const waiting = view.stage === 'queued' && view.position > 0;
+  const calling = live && !waiting && GHOSTS.every((g) => view.ghosts[g].status === 'waiting');
   const finished = view.stage === 'done' || view.stage === 'failed';
 
   const wake = () => { setAwake(true); requestAnimationFrame(() => { show(morning.current!); morning.current!.querySelector('h2')!.focus({ preventScroll: true }); }); };
@@ -129,6 +130,7 @@ export function Visit({ first }: { first: VisitDetail }) {
           {!live && finished && <p>This visit ran on {formatDay(detail.finishedAt ?? detail.createdAt)}.</p>}
           {waiting && <Notice title={`You're number ${view.position} in line.`} body="Visits run one at a time."
             action={detail.lastSavedVisit ? { label: 'See the last visit', href: `/visit/${detail.lastSavedVisit.id}` } : undefined} />}
+          {calling && !lost && <p>Calling the ghosts…</p>}
           {lost && <p>Reconnecting…</p>}
           <h2 className="ytc-only-read">The three ghosts</h2>
           <div className="ytc-ghosts">

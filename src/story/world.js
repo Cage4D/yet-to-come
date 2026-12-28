@@ -314,7 +314,7 @@ const screen = new T.Mesh(new T.PlaneGeometry(2, 2), join), screenScene = new T.
 
 /* ---------- each frame ---------- */
 const look = { x: 0, y: 0 }, aim = { x: 0, y: 0 }, v3 = new T.Vector3();
-let home = {}, there = {}, textMid = .2;
+let home = {}, there = {};
 function size() {
   W = stage.clientWidth; H = stage.clientHeight; tall = W / H < 1.15;
   const pr = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75, Math.sqrt(3.4e6 / (W * H)));
@@ -323,12 +323,10 @@ function size() {
   camA.aspect = camB.aspect = W / H; camA.updateProjectionMatrix(); camB.updateProjectionMatrix();
   join.uniforms.asp.value = W / H; join.uniforms.res.value = H * pr; join.uniforms.tall.value = tall ? 1 : 0;
   const t = Math.tan(17.5 * Math.PI / 180) * 2;
-  if (tall) { const d = Math.max(8.6 / (t * W / H), 19.4 / t); home = { x: 4.95, y: 9.2 - d * t * .5 + .5, d, cx: 4.95, cr: 1.15 }; there = { d0: 33, d1: Math.max(9.4 / (t * W / H), 15.5 / t), x: .35, y: -2.6 }; }
-  else { const d = 13.5 / t, hw = d * t * W / H / 2; const x = 12 - hw; home = { x, y: 0, d, cr: 1.75 }; there = { d0: 33, d1: 17.4, x: -.95, y: -.25 }; }
+  if (tall) { const d = Math.max(8.6 / (t * W / H), 19.4 / t); home = { x: 4.95, y: 9.2 - d * t * .5 + (W < 640 ? 1.1 : .5), d, cx: 4.95, cr: 1.15 }; there = { d0: 33, d1: Math.max(9.4 / (t * W / H), 15.5 / t), x: .35, y: -2.6 }; }
+  else { const d = 16.6 / t, hw = d * t * W / H / 2; const x = 12 - hw; home = { x, y: 1.4, d, cr: 1.15 }; there = { d0: 33, d1: 17.4, x: -.95, y: -.25 }; }
   const k = home.d / (home.d + .7), onScreen = y => home.y + (y - home.y) * k;     // the clock hangs slightly in front of the wall
-  if (tall) { home.cx = home.x; home.cy = onScreen(6.35) + home.cr + .3; }          // centred over the pole, resting just above it
-  else { const g = document.createRange(); g.selectNodeContents(document.querySelector('h1')); const b = g.getBoundingClientRect(), hw = home.d * t * W / H / 2;
-    if (b.width) textMid = (b.left + b.right) / 2 / W; const free = (textMid * W - document.querySelector('.name').getBoundingClientRect().right - 14) / H * 13.5; home.cr = Math.min(home.cr, Math.max(1, free)); home.cx = home.x - hw + textMid * hw * 2; home.cy = onScreen(5.8) - home.cr; } // top level with the pole, centred on the headline
+  home.cx = home.x + (4.95 - home.x) * k; home.cy = onScreen(6.35) + home.cr + .3;   // Cage, 28 December: always on top of the window, resting just above the curtain pole
   if (wall) { wall.position.set(home.cx, home.cy, .7); wall.scale.setScalar(home.cr / 159); }
   if (ghost) { ghost.position.set(tall ? 2.35 : 4.55, tall ? -3.1 : -1.75, 4); ghost.scale.setScalar(tall ? .7 : .92); }
   for (const f of [snow, dust, ...falls]) if (f) f.material.uniforms.px.value = H * pr / t;

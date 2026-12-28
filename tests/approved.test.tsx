@@ -8,6 +8,10 @@ const approved = 'docs/design/approved/';
 const text = (path: string) => readFileSync(path, 'utf8');
 const page = text(approved + 'index.html');
 
+/** Cage's correction, 28 December 2026: the clock is always on top of the window. These are the only lines it touches. */
+const withoutClock = (script: string) => script
+  .replace(/let home = .*\n/, '').replace(/  if \(tall\) \{ const d = Math\.max[\s\S]*?(?=  if \(wall\) \{ wall\.position)/, '');
+
 describe('the approved home page', () => {
   it('has the same words and structure, plus the links and the live section', () => {
     const tidy = (html: string) => html
@@ -21,11 +25,11 @@ describe('the approved home page', () => {
   it('has the same styles, apart from where the art is served', () =>
     expect(text('src/story/night.css').replaceAll('url(/art/', 'url(art/')).toBe(page.match(/<style>\n([\s\S]*?)<\/style>/)![1]));
 
-  it('has the same story script, apart from how it loads', () => {
+  it('has the same story script, apart from how it loads and where the clock hangs', () => {
     const ours = text('src/story/world.js')
       .replace("import gsap from 'gsap';\nimport Lenis from 'lenis';\n", '').replace(', TAU', ', gsap = window.gsap, TAU')
       .replace('`/art/', '`art/').replace("'/art/", "'art/").replace('if (!calm) lenis = new Lenis(', 'if (!calm && window.Lenis) lenis = new window.Lenis(');
-    expect(ours).toBe(text(approved + 'world.js'));
+    expect(withoutClock(ours)).toBe(withoutClock(text(approved + 'world.js')));
   });
 
   it.each(readdirSync(approved + 'art'))('serves %s unchanged', (file) =>

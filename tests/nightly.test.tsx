@@ -56,13 +56,13 @@ describe('a night', () => {
   });
   it('remembers what is new, what is still there and what is gone', async () => {
     await go([breaks('one'), safe]);
-    expect(words('humbug-coupons').message).toContain('New: "one" fails from 30 June 2027.');
+    expect(words('humbug-coupons').message).toContain('New: “one” fails from 30 June 2027.');
     expect(getLedger(db).nights[0]!.found).toBe(1);
     await go([breaks('one', 'two'), safe]);
-    expect(words('humbug-coupons').message).toContain('New: "two" fails from 30 June 2027. Still there: "one", on 30 June 2027.');
+    expect(words('humbug-coupons').message).toContain('New: “two” fails from 30 June 2027. Still there: “one”, on 30 June 2027.');
     expect(words('humbug-coupons').message.match(/No new commits/g)).toHaveLength(1); // a second run the same night replaces the first
     await go([safe, safe]);
-    expect(words('humbug-coupons').message).toContain('Gone: "one" and 1 more.');
+    expect(words('humbug-coupons').message).toContain('Gone: “one” and 1 more.');
   });
   it('prepares a project that has new commits, and says so when it cannot', async () => {
     const asked: string[] = [];

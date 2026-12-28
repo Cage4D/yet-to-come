@@ -38,7 +38,7 @@ type Options = {
   tell: (line: string) => void; onEvent?: (e: VisitEvent) => void; secrets?: string[]; newest?: typeof newestCommit; patience?: number;
 };
 
-const named = (list: Found[]) => `"${list[0]!.title}"${list.length > 1 ? ` and ${list.length - 1} more` : ''}`;
+const named = (list: Found[]) => `“${list[0]!.title}”${list.length > 1 ? ` and ${list.length - 1} more` : ''}`;
 const when = (f: Found) => (f.breaksOn ? `on ${formatDay(f.breaksOn)}` : 'by next Christmas');
 
 async function one(repo: Repo, night: string, o: Options) {

@@ -106,10 +106,10 @@ describe('the ledger', () => {
     await runVisit(db, machines([breaks('late cookie')]), createVisit(db, 'held-project', 'nightly'));
     const { repos, openSource } = getLedger(db);
     expect(repos.map((r) => r.slug)).toEqual(['humbug-coupons', 'keel']);
-    expect(openSource).toMatchObject([{ slug: 'held-project', filesRun: 1, visit: { commit: A, broken: 1 }, findings: [{ fix: null }] }]);
+    expect(openSource).toMatchObject([{ slug: 'held-project', leftOut: 'We ran only test/one.test.mjs, not the whole suite.', visit: { commit: A, broken: 1 }, findings: [{ fix: null }] }]);
     const page = html(<LedgerPage />).replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'");
     expect(page).toContain("We chose these ourselves. They aren't partners or users of Yet to Come. We checked 1, and each has a test");
-    expect(page).toContain('We ran 1 of its test files, not all of them.');
+    expect(page).toContain('We ran only test/one.test.mjs, not the whole suite.');
     expect(page).toContain('Sample'); expect(page).not.toMatch(/broken/i);
   });
   it('gives seven nights at a time', async () => {
@@ -121,7 +121,8 @@ describe('the ledger', () => {
     expect((await GET(new Request('http://x/api/ledger?cursor=nope'))).status).toBe(400);
   });
   it('does not call a project safe when most tests could not run', () => {
-    expect(visitWords({ verdict: 'safe', passedToday: 6, failedToday: 51, broken: 0, futureDate: '2027-12-25' })).toContain('says little about the project');
-    expect(visitWords({ verdict: 'breaks', passedToday: 11, failedToday: 0, broken: 1, futureDate: '2027-12-25' })).toBe('11 tests pass today, and 1 of them fails on 25 December 2027.');
+    expect(visitWords({ verdict: 'safe', passedToday: 6, failedToday: 51, filesNotRun: 0, broken: 0, futureDate: '2027-12-25' })).toContain('says little about the project');
+    expect(visitWords({ verdict: 'breaks', passedToday: 11, failedToday: 0, filesNotRun: 0, broken: 1, futureDate: '2027-12-25' })).toBe('11 tests pass today, and 1 of them fails on 25 December 2027.');
+    expect(visitWords({ verdict: 'safe', passedToday: 70, failedToday: 4, filesNotRun: 3, broken: 0, futureDate: '2027-12-25' })).toBe("70 tests pass today and on 25 December 2027. We left out 1 test that already fails today and 3 test files that can't run on our copy.");
   });
 });

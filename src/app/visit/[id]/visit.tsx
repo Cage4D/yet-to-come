@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ClockShift, EndDateList, FixView, GhostPanel, Gravestone, Notice, SafeResult, SampleLabel, SideBySide, SiteFooter, SiteHeader } from '@/components';
+import { SEPARATOR } from '@/core/results';
 import { callTheGhosts } from '@/shared/call';
 import { formatDay } from '@/shared/dates';
 import type { VisitDetail, VisitErrorCode } from '@/shared/schema';
@@ -86,13 +87,14 @@ function Failed({ detail, code }: { detail: VisitDetail; code: VisitErrorCode })
   );
 }
 
-function LeftOut({ tests }: { tests: string[] }) {
-  if (!tests.length) return null;
-  const one = tests.length === 1;
+function LeftOut({ tests, files }: { tests: string[]; files: string[] }) {
+  if (!tests.length && !files.length) return null;
+  const names = [...tests, ...files];
   return (
     <section className="ytc-stack visit-left-out">
-      <p>{one ? '1 test already fails today. We left it out.' : `${tests.length} tests already fail today. We left them out.`}</p>
-      <ul className="visit-names">{tests.slice(0, 20).map((t) => <li key={t}>{t}</li>)}{tests.length > 20 && <li>and {tests.length - 20} more</li>}</ul>
+      {tests.length > 0 && <p>{tests.length === 1 ? '1 test already fails today. We left it out.' : `${tests.length} tests already fail today. We left them out.`}</p>}
+      {files.length > 0 && <p>{files.length === 1 ? "1 test file can't run on our copy. We left it out." : `${files.length} test files can't run on our copy. We left them out.`}</p>}
+      <ul className="visit-names">{names.slice(0, 20).map((t) => <li key={t}>{t}</li>)}{names.length > 20 && <li>and {names.length - 20} more</li>}</ul>
     </section>
   );
 }
@@ -116,6 +118,7 @@ export function Visit({ first }: { first: VisitDetail }) {
 
   const wake = () => { setAwake(true); requestAnimationFrame(() => { show(morning.current!); morning.current!.querySelector('h2')!.focus({ preventScroll: true }); }); };
   const present = view.ghosts.present.counts, little = present !== null && tooLittle(present.passed, present.failed);
+  const files = detail.alreadyFailing.filter((t) => !t.includes(SEPARATOR)); // a whole file, not a test in it
   const theme = awake || view.verdict === 'safe' ? 'morning' : 'night';
 
   return (
@@ -139,7 +142,7 @@ export function Visit({ first }: { first: VisitDetail }) {
           <div className="ytc-ghosts">
             {GHOSTS.map((g) => <GhostPanel key={g} ghost={g} date={detail.futureDate} status={view.ghosts[g].status} counts={view.ghosts[g].counts} lines={view.ghosts[g].lines} />)}
           </div>
-          {finished && <LeftOut tests={view.verdict === 'baseline_failing' ? [] : detail.alreadyFailing} />}
+          {finished && view.verdict !== 'baseline_failing' && <LeftOut tests={detail.alreadyFailing.filter((t) => !files.includes(t))} files={files} />}
         </section>
 
         {view.errorCode && <Part live={live} follow={follow}><Failed detail={detail} code={view.errorCode} /></Part>}
@@ -169,7 +172,7 @@ export function Visit({ first }: { first: VisitDetail }) {
         </>}
 
         {view.verdict === 'safe' && <Part live={live} follow={follow}>
-          {little ? <Notice title="Too few tests ran to say it's safe." body={visitWords({ verdict: 'safe', passedToday: present!.passed, failedToday: present!.failed, broken: 0, futureDate: detail.futureDate })} />
+          {little ? <Notice title="Too few tests ran to say it's safe." body={visitWords({ verdict: 'safe', passedToday: present!.passed, failedToday: present!.failed, filesNotRun: files.length, broken: 0, futureDate: detail.futureDate })} />
           : <SafeResult testCount={view.ghosts.future.counts?.passed ?? 0} all={!detail.alreadyFailing.length && !view.ghosts.future.counts?.failed} />}
         </Part>}
         {(view.verdict === 'safe' || view.verdict === 'breaks') && detail.endDates.length > 0 && <div className="visit-part"><EndDateList items={detail.endDates} /></div>}

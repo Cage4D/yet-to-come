@@ -8,7 +8,7 @@ type Own = { slug: string; name: string; repo: string; language: 'node' | 'pytho
 export const REPOS: Own[] = [
   { slug: 'humbug-coupons', name: 'humbug-coupons', repo: 'humbug-coupons', language: 'node', runner: 'node-test', isSample: 1, isFeatured: 1, isPublic: 1, nightly: 1 },
   { slug: 'countersign', name: 'Countersign', repo: 'countersign', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 1, nightly: 1,
-    setup: { folders: ['packages/shared', 'packages/jobs', 'apps/api', 'apps/web', 'scripts'], noScripts: true } },
+    setup: { folders: ['packages/shared', 'packages/jobs', 'apps/api', 'apps/web'], noScripts: true, leftOut: "We don't run its agent tests, because they need a database and a local blockchain." } },
   // Python projects can't be installed yet, so this one waits.
   { slug: 'rowproof', name: 'Rowproof', repo: 'Rowproof', language: 'python', runner: 'pytest', isSample: 0, isFeatured: 0, isPublic: 1, nightly: 0 },
   { slug: 'paper-trail', name: 'Paper Trail', repo: 'paper-trail', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1,
@@ -18,7 +18,8 @@ export const REPOS: Own[] = [
   { slug: 'proofmark', name: 'Proofmark', repo: 'Proofmark', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1,
     setup: { folders: ['apps/api', 'apps/web', 'packages/guard'] } },
   // 51 of its 57 tests need PostgreSQL, so a visit says too little to run every night.
-  { slug: 'transaction-queue', name: 'transaction-queue', repo: 'transaction-queue', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 0 },
+  { slug: 'transaction-queue', name: 'transaction-queue', repo: 'transaction-queue', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 0,
+    setup: { leftOut: 'The tests that can\'t pass here need PostgreSQL.' } },
 ];
 
 /** Other people's projects, chosen by us and pinned to one commit. Never open to visitors, never in the nightly run, never fixed. */

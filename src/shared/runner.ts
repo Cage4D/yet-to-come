@@ -32,6 +32,7 @@ export const RepoSetup = z.strictObject({
   folders: z.array(Inside).min(1).optional(), // where the test runner is, when that isn't the top folder. Run one after another
   files: z.array(Inside).min(1).optional(), // run these test files and no others
   commit: z.string().regex(/^[\da-f]{40}$/).optional(), // check exactly this commit
+  leftOut: z.string().max(200).optional(), // what isn't run and why, shown on the Ledger
   noScripts: z.boolean().optional(), // install without running the packages' own scripts
 });
 export type RepoSetup = z.infer<typeof RepoSetup>;

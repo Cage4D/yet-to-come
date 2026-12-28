@@ -140,8 +140,8 @@ export const LedgerRepo = z.object({
   name: z.string(),
   isSample: z.boolean(),
   githubUrl: HttpsUrl,
-  filesRun: Count.nullable(), // null means the whole suite
-  visit: z.object({ id: z.string(), commit: z.string(), finishedAt: Time, verdict: Verdict, futureDate: Day, passedToday: Count, failedToday: Count, broken: Count }),
+  leftOut: z.string().nullable(), // tests we chose not to run, and why
+  visit: z.object({ id: z.string(), commit: z.string(), finishedAt: Time, verdict: Verdict, futureDate: Day, passedToday: Count, failedToday: Count, filesNotRun: Count, broken: Count }),
   findings: z.array(z.object({ finding: SeenFinding, fix: Fix.nullable() })),
 });
 export const Ledger = z.object({ repos: z.array(LedgerRepo), openSource: z.array(LedgerRepo), nights: z.array(LedgerNight), nextCursor: z.string().nullable() });

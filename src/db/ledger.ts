@@ -1,4 +1,5 @@
 import { Ledger, type LedgerNight, type LedgerRepo } from '@/shared/schema';
+import { readSetup } from '@/shared/runner';
 import type { Db } from './index';
 import { findingsOf, openFix } from './visits';
 
@@ -8,15 +9,16 @@ const NIGHTS = 7;
 /** Projects as their latest finished visit left them. One with no finished visit isn't listed. */
 function projects(db: Db, openSource: boolean): LedgerRepo[] {
   const rows = db.prepare(`
-    SELECT r.slug, r.name, r.isSample, r.githubUrl, r.setup, v.id, v."commit", v.finishedAt, v.verdict, v.futureDate, coalesce(g.passed, 0) AS passedToday, coalesce(g.failed, 0) AS failedToday
+    SELECT r.slug, r.name, r.isSample, r.githubUrl, r.setup, v.id, v."commit", v.finishedAt, v.verdict, v.futureDate, coalesce(g.passed, 0) AS passedToday, coalesce(g.failed, 0) AS failedToday,
+      (SELECT count(*) FROM test_result t WHERE t.ghostRunId = g.id AND t.status = 'failed' AND t.testId = t.file) AS filesNotRun
     FROM repo r JOIN visit v ON v.id = (SELECT id FROM visit WHERE repoId = r.id AND status = 'done' AND "trigger" <> 'fix_check' ORDER BY finishedAt DESC LIMIT 1)
     LEFT JOIN ghost_run g ON g.visitId = v.id AND g.ghost = 'present'
     WHERE r.isOpenSource = ? ORDER BY r.isFeatured DESC, r.rowid`).all(openSource ? 1 : 0) as Row[];
   return rows.map((r) => {
     const findings = findingsOf(db, r.id);
     return {
-      slug: r.slug, name: r.name, isSample: !!r.isSample, githubUrl: r.githubUrl, filesRun: r.setup ? (JSON.parse(r.setup).files?.length ?? null) : null,
-      visit: { id: r.id, commit: r.commit, finishedAt: r.finishedAt, verdict: r.verdict, futureDate: r.futureDate, passedToday: r.passedToday, failedToday: r.failedToday, broken: findings.length },
+      slug: r.slug, name: r.name, isSample: !!r.isSample, githubUrl: r.githubUrl, leftOut: readSetup(r.setup).leftOut ?? null,
+      visit: { id: r.id, commit: r.commit, finishedAt: r.finishedAt, verdict: r.verdict, futureDate: r.futureDate, passedToday: r.passedToday, failedToday: r.failedToday, filesNotRun: r.filesNotRun, broken: findings.length },
       findings: findings.map((finding) => ({ finding, fix: openSource ? null : openFix(db, finding.id) })),
     };
   });

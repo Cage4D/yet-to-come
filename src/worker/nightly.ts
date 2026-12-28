@@ -68,7 +68,8 @@ async function one(repo: Repo, night: string, o: Options) {
   const reason = await runVisit(db, machines, visitId, o.onEvent);
   if (reason) { tell(`${repo.slug}: ${reason}`); return say('visit', "The visit stopped before it finished, so there's no result.", { visitId }); }
   const v = db.prepare(`
-    SELECT v.verdict, v.futureDate, coalesce(g.passed, 0) AS passedToday, coalesce(g.failed, 0) AS failedToday, (SELECT count(*) FROM visit_finding WHERE visitId = v.id) AS broken
+    SELECT v.verdict, v.futureDate, coalesce(g.passed, 0) AS passedToday, coalesce(g.failed, 0) AS failedToday, (SELECT count(*) FROM test_result t WHERE t.ghostRunId = g.id AND t.status = 'failed' AND t.testId = t.file) AS filesNotRun,
+      (SELECT count(*) FROM visit_finding WHERE visitId = v.id) AS broken
     FROM visit v LEFT JOIN ghost_run g ON g.visitId = v.id AND g.ghost = 'present' WHERE v.id = ?`).get(visitId) as Parameters<typeof visitWords>[0];
   say('visit', visitWords(v), { visitId });
   if (v.verdict === 'baseline_failing') return;

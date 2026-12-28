@@ -3,13 +3,13 @@ import type { LedgerRepo } from '@/shared/schema';
 import { visitWords } from '@/shared/words';
 import { SampleLabel } from './SampleLabel';
 
-type Props = { repos: LedgerRepo[]; openSource?: boolean };
+type Props = { repos: LedgerRepo[] };
 
 /** What the latest visit to each project saw. It says which test fails and when, never that a project is broken. */
-export function LedgerProjects({ repos, openSource }: Props) {
+export function LedgerProjects({ repos }: Props) {
   return (
     <ul className="ytc-list ledger-rows">
-      {repos.map(({ slug, name, isSample, githubUrl, filesRun, visit, findings }) => (
+      {repos.map(({ slug, name, isSample, githubUrl, leftOut, visit, findings }) => (
         <li key={slug}>
           <span className="ledger-name"><a className="ytc-credit" href={githubUrl}>{name}</a>{isSample && <SampleLabel />}</span>
           <div className="ledger-saw">
@@ -19,7 +19,7 @@ export function LedgerProjects({ repos, openSource }: Props) {
             ))}
             <p className="ytc-fine">
               Checked on {formatDay(visit.finishedAt)}, at commit <a className="ytc-credit" href={`${githubUrl}/commit/${visit.commit}`}>{visit.commit.slice(0, 7)}</a>.
-              {openSource && filesRun !== null && ` We ran ${filesRun} of its test files, not all of them.`}
+              {leftOut && ` ${leftOut}`}
             </p>
           </div>
           <span className="ledger-links">

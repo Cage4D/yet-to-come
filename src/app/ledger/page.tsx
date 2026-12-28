@@ -30,7 +30,7 @@ export default function LedgerPage() {
             We chose these ourselves. They aren&apos;t partners or users of Yet to Come. We checked {openSource.length}, and {failing === openSource.length ? 'each' : failing} {failing === 1 || failing === openSource.length ? 'has' : 'have'} a test that passes today and fails with the later date.
             We report what we saw and don&apos;t write fixes for them.
           </p>
-          <LedgerProjects repos={openSource} openSource />
+          <LedgerProjects repos={openSource} />
         </section>}
         {(earlier.length > 0 || nextCursor) && <EarlierNights first={earlier} cursor={nextCursor} />}
       </main>

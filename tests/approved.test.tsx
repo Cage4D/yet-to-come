@@ -1,0 +1,33 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import Home from '@/app/page';
+
+/** The home page is locked. These fail if the copy the site serves differs from the approved one. */
+const approved = 'docs/design/approved/';
+const text = (path: string) => readFileSync(path, 'utf8');
+const page = text(approved + 'index.html');
+
+describe('the approved home page', () => {
+  it('has the same words and structure, plus the links and the live section', () => {
+    const tidy = (html: string) => html
+      .replace(/<link[^>]*>/g, '').replace(/&#x27;/g, "'").replace(/ class="([^"]*)" id="([^"]*)"/g, ' id="$2" class="$1"')
+      .replace(/>\s*\n\s*</g, '><').trim();
+    const ours = renderToStaticMarkup(<Home />)
+      .replace(/<nav class="name ytc-nav"[\s\S]*?<\/nav>/, '').replace(/<section id="try"[\s\S]*?<\/section>(?=<section id="works")/, '');
+    expect(tidy(ours)).toBe(tidy(page.match(/<body>([\s\S]*?)<script/)![1]!));
+  });
+
+  it('has the same styles, apart from where the art is served', () =>
+    expect(text('src/story/night.css').replaceAll('url(/art/', 'url(art/')).toBe(page.match(/<style>\n([\s\S]*?)<\/style>/)![1]));
+
+  it('has the same story script, apart from how it loads', () => {
+    const ours = text('src/story/world.js')
+      .replace("import gsap from 'gsap';\nimport Lenis from 'lenis';\n", '').replace(', TAU', ', gsap = window.gsap, TAU')
+      .replace('`/art/', '`art/').replace("'/art/", "'art/").replace('if (!calm) lenis = new Lenis(', 'if (!calm && window.Lenis) lenis = new window.Lenis(');
+    expect(ours).toBe(text(approved + 'world.js'));
+  });
+
+  it.each(readdirSync(approved + 'art'))('serves %s unchanged', (file) =>
+    expect(readFileSync(`public/art/${file}`).equals(readFileSync(`${approved}art/${file}`))).toBe(true));
+});

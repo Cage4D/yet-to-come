@@ -1,9 +1,9 @@
 type Action = { label: string; main?: boolean } & ({ href: string; onPress?: never } | { onPress: () => void; href?: never });
-type Props = { title: string; body?: string; action?: Action; level?: 1 | 2 };
+type Props = { title: string; body?: string; action?: Action; level?: 1 | 2 | 3 };
 
 /** One heading, one sentence, one way forward. */
 export function Notice({ title, body, action, level = 2 }: Props) {
-  const Heading = level === 1 ? 'h1' : 'h2';
+  const Heading = `h${level}` as const;
   const look = action?.main ? 'ytc-button' : 'ytc-link';
   return (
     <section className="ytc-notice">

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -58,6 +58,16 @@ describe('a whole visit, with a stand-in for the clock', () => {
     const said = await run(root, undefined, { past: project('older', {}), folders: ['apps/one', 'apps/two'], files: ['apps/one/test/a.test.js', 'apps/two/test/b.test.js'] });
     expect(said.filter((m) => m.type === 'ghost_finished').map((m) => [m.ghost, m.passed, m.failed])).toEqual([['past', 0, 0], ['present', 2, 0], ['future', 1, 1]]);
     expect(said.find((m) => m.type === 'finding')).toMatchObject({ testId: 'apps/one/test/a.test.js > one', breaksOn: later });
+  }, 30_000);
+
+  it("allows a last release with no test runner, but never today's code", async () => {
+    const vitest = join(resolve('node_modules/.bin'), 'vitest'), root = project('has-runner', { 'a.test.js': "import { test } from 'vitest'; test('ok', () => {});", 'node_modules/.bin/vitest': `#!/bin/sh\nexec ${vitest} "$@"\n` });
+    chmodSync(join(root, 'node_modules/.bin/vitest'), 0o755);
+    const early = project('no-runner', {});
+    const said = await run(root, undefined, { runner: 'vitest', past: early });
+    expect(said.find((m) => m.type === 'ghost_finished')).toMatchObject({ ghost: 'past', passed: 0, failed: 0 });
+    expect(said.at(-1)).toEqual({ type: 'verdict', verdict: 'safe' });
+    expect((await run(early, undefined, { runner: 'vitest' })).at(-1)).toMatchObject({ type: 'failed', code: 'failed' });
   }, 30_000);
 
   it('says safe when nothing changes, and leaves out a test that already fails', async () => {

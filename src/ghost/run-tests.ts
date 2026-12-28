@@ -29,7 +29,7 @@ const environment = () => ({
   PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'C.UTF-8', TZ: 'UTC', CI: '1', NO_COLOR: '1', FAKETIME_DONT_FAKE_MONOTONIC: '1',
 }) as unknown as NodeJS.ProcessEnv;
 
-type Options = { runner: Runner; root: string; clock?: string; folders?: string[]; files?: string[]; ms: number; onLine?: (line: string) => void };
+type Options = { runner: Runner; root: string; clock?: string; folders?: string[]; files?: string[]; mayLackRunner?: boolean; ms: number; onLine?: (line: string) => void };
 
 function start(argv: string[], { root, clock, ms, onLine }: Pick<Options, 'root' | 'clock' | 'ms' | 'onLine'>): Promise<string> {
   const [cmd, ...args] = clock ? ['faketime', clock, ...argv] : argv;
@@ -57,6 +57,8 @@ export async function runTests(options: Options): Promise<Report> {
     // An older version may not have this folder or file yet. That's no result, so it adds nothing.
     const cwd = join(root, folder), files = options.files?.filter((f) => under(folder, f) && existsSync(join(root, f))).map((f) => relative(cwd, join(root, f)));
     if (!existsSync(cwd) || files?.length === 0) continue;
+    // A last release from before the project had tests has no runner to start. For today's code that stays an error.
+    if (options.mayLackRunner && (runner === 'vitest' || runner === 'jest') && !existsSync(join(cwd, 'node_modules/.bin', runner))) continue;
     const box = mkdtempSync(join(tmpdir(), 'ytc-')), file = join(box, 'report');
     try {
       const out = await start(command(runner, cwd, file, files ?? []), { ...options, root: cwd, ms: Math.max(1000, until - Date.now()) });

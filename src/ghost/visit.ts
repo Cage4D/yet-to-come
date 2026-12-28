@@ -24,7 +24,7 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
     const tail: string[] = [], started = Date.now();
     const log = (line: string) => say({ type: 'log', ghost: name, line, failed: looksFailed(line) });
     const report = await runTests({
-      runner, root, clock, ms, folders, files: order.files,
+      runner, root, clock, ms, folders, files: order.files, mayLackRunner: name === 'past',
       onLine: (line) => { if (!line.trim()) return; if (lines++ < LIVE) log(line); else { tail.push(line); if (tail.length > TAIL) tail.shift(); } },
     });
     tail.forEach(log);

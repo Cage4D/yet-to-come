@@ -15,11 +15,12 @@ import { applyPatch, clearOrders, diffOf, git, withSource } from './source';
 const TRIES = 2;
 /** The day it broke, then every 30 days for a year, so a fix can't just move the failure. */
 export const proofDays = (from: string) => Array.from({ length: 13 }, (_, i) => addDays(from, i * 30));
-type Repo = { id: string; slug: string; name: string; githubUrl: string; presentCommit: string; isSample: number };
+type Repo = { id: string; slug: string; name: string; githubUrl: string; presentCommit: string; isSample: number; isOpenSource: number };
 type Tell = (line: string) => void;
 const repoOf = (db: Db, slug: string) => {
-  const repo = db.prepare('SELECT id, slug, name, githubUrl, presentCommit, isSample FROM repo WHERE slug = ?').get(slug) as Repo | undefined;
+  const repo = db.prepare('SELECT id, slug, name, githubUrl, presentCommit, isSample, isOpenSource FROM repo WHERE slug = ?').get(slug) as Repo | undefined;
   if (!repo) throw new Error(`There is no project called ${slug}`);
+  if (repo.isOpenSource) throw new Error(`${repo.name} isn't ours, so we report what we saw and never write a fix`);
   return repo;
 };
 

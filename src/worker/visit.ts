@@ -1,13 +1,13 @@
 import type { Db } from '@/db';
 import { addEvent, insertVisit, newId } from '@/db/visits';
-import { type Proof, type RunnerMessage, RunnerMessage as Message, type VisitOrder } from '@/shared/runner';
+import { type Proof, readSetup, type RunnerMessage, RunnerMessage as Message, type VisitOrder } from '@/shared/runner';
 import type { LogLine, VisitErrorCode, VisitEvent } from '@/shared/schema';
 import { GHOST_PREFIX, type Machines } from './sprites';
 
 export { addEvent };
 const now = () => new Date().toISOString();
 type Trigger = 'judge' | 'nightly' | 'fix_check';
-type RepoRow = { id: string; slug: string; runner: VisitOrder['runner']; checkpointId: string | null; presentCommit: string | null };
+type RepoRow = { id: string; slug: string; runner: VisitOrder['runner']; checkpointId: string | null; presentCommit: string | null; setup: string | null };
 
 export function createVisit(db: Db, slug: string, trigger: Trigger): string {
   const repo = db.prepare('SELECT id, checkpointId, presentCommit FROM repo WHERE slug = ?').get(slug) as RepoRow | undefined;
@@ -101,7 +101,7 @@ export function recorder(db: Db, visitId: string, onEvent: (event: VisitEvent) =
 /** One visit on one Ghost, which is deleted whatever happens. A patch changes today's code on that Ghost only. Returns the reason if it failed. */
 export async function runVisit(db: Db, sprites: Machines, visitId: string, onEvent?: (event: VisitEvent) => void, fix?: { patch: string } & Proof): Promise<string | null> {
   const { futureDate, ...repo } = db.prepare(`
-    SELECT r.id, r.slug, r.runner, r.checkpointId, v.futureDate FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ?`).get(visitId) as RepoRow & { futureDate: string };
+    SELECT r.id, r.slug, r.runner, r.checkpointId, r.setup, v.futureDate FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ?`).get(visitId) as RepoRow & { futureDate: string };
   const save = recorder(db, visitId, onEvent);
   const ghost = GHOST_PREFIX + visitId;
   let reason: string | null = null, copied = false;
@@ -116,7 +116,8 @@ export async function runVisit(db: Db, sprites: Machines, visitId: string, onEve
       await sprites.put(ghost, '/opt/ytc/fix.patch', fix.patch);
       await sprites.run(ghost, ['git', '-C', '/work/present', 'apply', '--whitespace=nowarn', '/opt/ytc/fix.patch'], { ms: 30_000 });
     }
-    const order: VisitOrder = { runner: repo.runner, futureDate, past: '/work/past', present: '/work/present', proof: fix && { testId: fix.testId, days: fix.days } };
+    const { folders, files } = readSetup(repo.setup);
+    const order: VisitOrder = { folders, files, runner: repo.runner, futureDate, past: '/work/past', present: '/work/present', proof: fix && { testId: fix.testId, days: fix.days } };
     await sprites.run(ghost, ['node', '/opt/ytc/run-visit.mjs', JSON.stringify(order)], { ms: 360_000, onLine: (l) => { reason = save.line(l) ?? reason; } });
     if (!save.over) reason = 'The Ghost stopped without a verdict';
   } catch (error) {

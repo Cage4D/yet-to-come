@@ -8,7 +8,7 @@ import { migrate } from '@/db/migrations';
 import { seedRepos } from '@/db/seed-repos';
 import { cleanLine } from '@/ghost/run-tests';
 import { visit } from '@/ghost/visit';
-import { RunnerMessage } from '@/shared/runner';
+import { RunnerMessage, type VisitOrder } from '@/shared/runner';
 import { createVisit, recorder } from '@/worker/visit';
 
 const box = mkdtempSync(join(tmpdir(), 'ytc-test-'));
@@ -19,9 +19,9 @@ function project(name: string, files: Record<string, string>) {
   for (const [file, text] of Object.entries({ 'package.json': '{"type":"module"}', ...files })) { mkdirSync(join(root, file, '..'), { recursive: true }); writeFileSync(join(root, file), text); }
   return root;
 }
-async function run(present: string, ghostSeconds?: number) {
+async function run(present: string, ghostSeconds?: number, more: Partial<VisitOrder> = {}) {
   const said: RunnerMessage[] = [];
-  await visit({ runner: 'node-test', futureDate: christmas, past: present, present, ghostSeconds }, (m) => said.push(RunnerMessage.parse(m)));
+  await visit({ runner: 'node-test', futureDate: christmas, past: present, present, ghostSeconds, ...more }, (m) => said.push(RunnerMessage.parse(m)));
   return said;
 }
 const T = "import test from 'node:test'; import assert from 'node:assert/strict';\n";
@@ -47,6 +47,17 @@ describe('a whole visit, with a stand-in for the clock', () => {
     expect(db.prepare('SELECT status, verdict FROM visit').get()).toEqual({ status: 'done', verdict: 'breaks' });
     expect(db.prepare('SELECT title, breaksOn, file, line, state FROM finding').all()).toEqual([{ title: 'is open', breaksOn: later, file: 'src/offer.js', line: 3, state: 'new' }]);
     expect(db.prepare('SELECT count(*) FROM test_result').pluck().get()).toBe(6);
+  }, 30_000);
+
+  it('runs only the files and folders it is told to, and copes when the last release lacks them', async () => {
+    const root = project('parts', {
+      'apps/one/test/a.test.js': `${T}test('one', () => assert.ok(new Date() < new Date('${later}')));`,
+      'apps/one/test/skip.test.js': `${T}test('needs a server', () => assert.fail());`,
+      'apps/two/test/b.test.js': `${T}test('two', () => {});`,
+    });
+    const said = await run(root, undefined, { past: project('older', {}), folders: ['apps/one', 'apps/two'], files: ['apps/one/test/a.test.js', 'apps/two/test/b.test.js'] });
+    expect(said.filter((m) => m.type === 'ghost_finished').map((m) => [m.ghost, m.passed, m.failed])).toEqual([['past', 0, 0], ['present', 2, 0], ['future', 1, 1]]);
+    expect(said.find((m) => m.type === 'finding')).toMatchObject({ testId: 'apps/one/test/a.test.js > one', breaksOn: later });
   }, 30_000);
 
   it('says safe when nothing changes, and leaves out a test that already fails', async () => {

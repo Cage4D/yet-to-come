@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { z } from 'zod';
 import type { Db } from '@/db';
+import { readSetup } from '@/shared/runner';
 import { type Sprites, TEMPLATE } from './sprites';
 
 export const Prepared = z.object({ presentCommit: z.string().regex(/^[\da-f]{40}$/), pastRef: z.string().min(1), pastRule: z.enum(['tag', 'commit_30d', 'first_commit']) });
@@ -13,8 +14,9 @@ export async function bundle(entry: string): Promise<string> {
 
 /** Puts a project on Template: empty it, clone, install, block the network, check it's blocked, save a checkpoint. */
 export async function prepare(db: Db, sprites: Sprites, slug: string, tell: (line: string) => void) {
-  const repo = db.prepare('SELECT id, githubUrl, language FROM repo WHERE slug = ?').get(slug) as { id: string; githubUrl: string; language: string } | undefined;
+  const repo = db.prepare('SELECT id, githubUrl, language, setup FROM repo WHERE slug = ?').get(slug) as { id: string; githubUrl: string; language: string; setup: string | null } | undefined;
   if (!repo) throw new Error(`There is no project called ${slug}`);
+  const { commit, noScripts } = readSetup(repo.setup);
   if ((await sprites.ghosts()).length) throw new Error('A visit is running. Wait for it, or run "pnpm ytc cleanup".');
   const sh = (script: string, ms = 60_000) => sprites.run(TEMPLATE, ['bash', '-lc', script], { ms });
 
@@ -27,8 +29,10 @@ export async function prepare(db: Db, sprites: Sprites, slug: string, tell: (lin
     tell(`Copying ${repo.githubUrl} and installing it`);
     await sprites.put(TEMPLATE, '/opt/ytc/prepare-repo.mjs', await bundle('src/ghost/prepare-repo.ts'));
     await sprites.put(TEMPLATE, '/opt/ytc/run-visit.mjs', await bundle('src/ghost/run-visit.ts'));
-    const out = await sprites.run(TEMPLATE, ['node', '/opt/ytc/prepare-repo.mjs', JSON.stringify(repo)], { ms: 600_000 });
+    const out = await sprites.run(TEMPLATE, ['node', '/opt/ytc/prepare-repo.mjs', JSON.stringify({ githubUrl: repo.githubUrl, language: repo.language, commit, noScripts })], { ms: 600_000 });
     const done = Prepared.parse(JSON.parse(out.trim().split('\n').at(-1)!));
+
+    if (commit && done.presentCommit !== commit) throw new Error(`Got ${done.presentCommit}, not ${commit}`);
 
     await sprites.blockNetwork();
     tell('Checking that the network is blocked and no connector is within reach');

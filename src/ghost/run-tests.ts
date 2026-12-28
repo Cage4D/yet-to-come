@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseReport, type Report, type Runner } from '../core/results';
 
@@ -11,6 +11,7 @@ export const cleanLine = (raw: string) =>
   raw.replace(/\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007]*(?:\u0007|\u001b\\)|.)/g, '').replace(/\t/g, '  ').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, 500);
 
 const python = (root: string) => (existsSync(join(root, '.venv/bin/python')) ? join(root, '.venv/bin/python') : 'python3');
+const under = (folder: string, file: string) => folder === '.' || file.startsWith(`${folder}/`);
 
 /** Each runner prints its normal output for the log and writes a report file for the results. */
 function command(runner: Runner, root: string, report: string, files: string[]): string[] {
@@ -28,7 +29,7 @@ const environment = () => ({
   PATH: process.env.PATH, HOME: process.env.HOME, LANG: 'C.UTF-8', TZ: 'UTC', CI: '1', NO_COLOR: '1', FAKETIME_DONT_FAKE_MONOTONIC: '1',
 }) as unknown as NodeJS.ProcessEnv;
 
-type Options = { runner: Runner; root: string; clock?: string; files?: string[]; ms: number; onLine?: (line: string) => void };
+type Options = { runner: Runner; root: string; clock?: string; folders?: string[]; files?: string[]; ms: number; onLine?: (line: string) => void };
 
 function start(argv: string[], { root, clock, ms, onLine }: Pick<Options, 'root' | 'clock' | 'ms' | 'onLine'>): Promise<string> {
   const [cmd, ...args] = clock ? ['faketime', clock, ...argv] : argv;
@@ -50,14 +51,24 @@ function start(argv: string[], { root, clock, ms, onLine }: Pick<Options, 'root'
 
 /** Runs a project's tests and reads the report. The exit code is ignored. A missing report is an error, never an empty pass. */
 export async function runTests(options: Options): Promise<Report> {
-  const folder = mkdtempSync(join(tmpdir(), 'ytc-')), report = join(folder, 'report');
-  try {
-    const out = await start(command(options.runner, options.root, report, options.files ?? []), options);
-    if (!existsSync(report)) throw new Error(`The tests left no report. ${out.trim().slice(-300)}`);
-    return parseReport(options.runner, readFileSync(report, 'utf8'), options.root);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
+  const { runner, root, folders = ['.'], ms } = options, until = Date.now() + ms;
+  const all: Report = { tests: [], brokenFiles: [] };
+  for (const folder of folders) {
+    // An older version may not have this folder or file yet. That's no result, so it adds nothing.
+    const cwd = join(root, folder), files = options.files?.filter((f) => under(folder, f) && existsSync(join(root, f))).map((f) => relative(cwd, join(root, f)));
+    if (!existsSync(cwd) || files?.length === 0) continue;
+    const box = mkdtempSync(join(tmpdir(), 'ytc-')), file = join(box, 'report');
+    try {
+      const out = await start(command(runner, cwd, file, files ?? []), { ...options, root: cwd, ms: Math.max(1000, until - Date.now()) });
+      if (!existsSync(file)) throw new Error(`The tests left no report. ${out.trim().slice(-300)}`);
+      const report = parseReport(runner, readFileSync(file, 'utf8'), root, folder);
+      all.tests.push(...report.tests);
+      all.brokenFiles.push(...report.brokenFiles);
+    } finally {
+      rmSync(box, { recursive: true, force: true });
+    }
   }
+  return all;
 }
 
 /** Asks the project's own language what day it is, so we know the clock really moved. */

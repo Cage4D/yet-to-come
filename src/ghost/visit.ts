@@ -14,7 +14,7 @@ const looksFailed = (line: string) => /^\s*(✖|×|✗|●|FAIL\b|FAILED\b|ERROR
 /** One whole visit: Past, Present, Yet to Come, the repeats and the day. Everything is told through `say`. */
 export async function visit(order: VisitOrder, say: (message: RunnerMessage) => void): Promise<void> {
   const ms = (order.ghostSeconds ?? 90) * 1000, today = new Date().toISOString().slice(0, 10);
-  const { runner, futureDate, present } = order, christmas = `${futureDate} 09:00:00`;
+  const { runner, futureDate, present, folders } = order, christmas = `${futureDate} 09:00:00`;
 
   const ghost = async (name: Ghost, root: string, clockDate: string, clock?: string): Promise<Report> => {
     say({ type: 'ghost_started', ghost: name, clockDate });
@@ -24,7 +24,7 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
     const tail: string[] = [], started = Date.now();
     const log = (line: string) => say({ type: 'log', ghost: name, line, failed: looksFailed(line) });
     const report = await runTests({
-      runner, root, clock, ms,
+      runner, root, clock, ms, folders, files: order.files,
       onLine: (line) => { if (!line.trim()) return; if (lines++ < LIVE) log(line); else { tail.push(line); if (tail.length > TAIL) tail.shift(); } },
     });
     tail.forEach(log);
@@ -48,7 +48,7 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
     if (order.proof) {
       const { testId, days } = order.proof, file = now.tests.find((t) => t.id === testId)?.file;
       for (const day of file ? days : []) {
-        const report = await runTests({ runner, root: present, clock: `${day} 12:00:00`, ms, files: [file!] });
+        const report = await runTests({ runner, folders, root: present, clock: `${day} 12:00:00`, ms, files: [file!] });
         say({ type: 'dating', triedDate: day, passed: report.tests.some((t) => t.id === testId && t.status === 'passed') });
       }
     }
@@ -57,7 +57,7 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
     let broken = compare(now, later).broken;
     const filesOf = (ids: string[]) => [...new Set(broken.filter((t) => ids.includes(t.id)).map((t) => t.file))];
     const again = async (clock?: string) => {
-      const report = await runTests({ runner, root: present, clock, ms, files: filesOf(broken.map((t) => t.id)) });
+      const report = await runTests({ runner, folders, root: present, clock, ms, files: filesOf(broken.map((t) => t.id)) });
       return clock ? new Set(compare(now, report).broken.map((t) => t.id)) : new Set(report.tests.filter((t) => t.status === 'passed').map((t) => t.id));
     };
     for (const clock of [christmas, christmas, undefined]) {
@@ -71,7 +71,7 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
     if (order.proof) return say({ type: 'verdict', verdict: 'breaks' });
 
     const days = await findDays(broken.map((t) => t.id), today, futureDate, async (day, ids) => {
-      const report = await runTests({ runner, root: present, clock: `${day} 12:00:00`, ms, files: filesOf(ids) });
+      const report = await runTests({ runner, folders, root: present, clock: `${day} 12:00:00`, ms, files: filesOf(ids) });
       const failing = new Set(compare(now, report).broken.map((t) => t.id).filter((id) => ids.includes(id)));
       say({ type: 'dating', triedDate: day, passed: failing.size === 0 });
       return failing;

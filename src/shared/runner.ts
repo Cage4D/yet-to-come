@@ -26,7 +26,18 @@ export const RunnerMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('failed'), code: z.enum(['timed_out', 'failed']), reason: Text }),
 ]);
 export type RunnerMessage = z.infer<typeof RunnerMessage>;
+const Inside = z.string().regex(/^(?!.*(^|\/)\.\.(\/|$))[\w@][\w@./-]*$/);
+/** Only for a project the plain way doesn't fit. */
+export const RepoSetup = z.strictObject({
+  folders: z.array(Inside).min(1).optional(), // where the test runner is, when that isn't the top folder. Run one after another
+  files: z.array(Inside).min(1).optional(), // run these test files and no others
+  commit: z.string().regex(/^[\da-f]{40}$/).optional(), // check exactly this commit
+  noScripts: z.boolean().optional(), // install without running the packages' own scripts
+});
+export type RepoSetup = z.infer<typeof RepoSetup>;
+export const readSetup = (text: string | null): RepoSetup => RepoSetup.parse(text ? JSON.parse(text) : {});
+
 /** Given to the runner as its one argument. */
-export type VisitOrder = { runner: 'vitest' | 'jest' | 'node-test' | 'pytest'; futureDate: string; past: string; present: string; ghostSeconds?: number; proof?: Proof };
+export type VisitOrder = Pick<RepoSetup, 'folders' | 'files'> & { runner: 'vitest' | 'jest' | 'node-test' | 'pytest'; futureDate: string; past: string; present: string; ghostSeconds?: number; proof?: Proof };
 /** Given when a fix is being proven: the test it mends must pass on every one of these days too. There's no search for a day. */
 export type Proof = { testId: string; days: string[] };

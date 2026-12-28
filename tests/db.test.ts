@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '@/db';
 import { migrate } from '@/db/migrations';
-import { REPOS, seedRepos } from '@/db/seed-repos';
+import { OPEN_SOURCE, REPOS, seedRepos } from '@/db/seed-repos';
+import { readSetup } from '@/shared/runner';
 
 let db: Db;
 beforeEach(() => { db = openDb(':memory:'); migrate(db); });
@@ -17,7 +18,7 @@ describe('database', () => {
     seedRepos(db);
     db.prepare("UPDATE repo SET checkpointId = 'v1' WHERE slug = 'humbug-coupons'").run();
     seedRepos(db);
-    expect(db.prepare('SELECT count(*) FROM repo').pluck().get()).toBe(REPOS.length);
+    expect(db.prepare('SELECT count(*) FROM repo').pluck().get()).toBe(REPOS.length + OPEN_SOURCE.length);
     expect(db.prepare("SELECT checkpointId FROM repo WHERE slug = 'humbug-coupons'").pluck().get()).toBe('v1');
     for (const table of ['visit', 'ghost_run', 'test_result', 'finding', 'fix', 'visit_event', 'agent_log'])
       expect(db.prepare(`SELECT count(*) FROM ${table}`).pluck().get(), table).toBe(0);
@@ -27,6 +28,18 @@ describe('database', () => {
     seedRepos(db);
     expect(db.prepare('SELECT slug, isSample FROM repo WHERE isFeatured = 1').all()).toEqual([{ slug: 'humbug-coupons', isSample: 1 }]);
     expect(() => db.prepare("UPDATE repo SET isFeatured = 1 WHERE slug = 'rowproof'").run()).toThrow(/UNIQUE/);
+  });
+
+  it("pins other people's projects to one commit, and keeps them from visitors and the nightly run", () => {
+    seedRepos(db);
+    const rows = db.prepare('SELECT setup, isPublic, nightly, isSample FROM repo WHERE isOpenSource = 1').all() as { setup: string }[];
+    expect(rows).toHaveLength(OPEN_SOURCE.length);
+    for (const { setup, ...row } of rows) {
+      expect(row).toEqual({ isPublic: 0, nightly: 0, isSample: 0 });
+      expect(readSetup(setup)).toMatchObject({ noScripts: true, commit: expect.stringMatching(/^[\da-f]{40}$/) });
+    }
+    expect(() => readSetup('{"files":["../../etc/passwd"]}')).toThrow();
+    expect(() => readSetup('{"files":["--config=x"]}')).toThrow();
   });
 
   it('refuses a published end date with no source', () => {

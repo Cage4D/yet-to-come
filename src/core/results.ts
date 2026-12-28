@@ -147,8 +147,11 @@ function parseJunit(xml: string, root: string, runner: 'node-test' | 'pytest'): 
   return { tests: unique(tests), brokenFiles };
 }
 
-/** `root` is the folder the tests ran in, such as /work/present. */
-export const parseReport = (runner: Runner, text: string, root: string): Report =>
-  runner === 'vitest' || runner === 'jest' ? parseJest(text, root) : parseJunit(text, root, runner);
+/** `root` is the project's top folder, such as /work/present, and every path is given from there. pytest names files from the `folder` it ran in. */
+export function parseReport(runner: Runner, text: string, root: string, folder = '.'): Report {
+  if (runner === 'vitest' || runner === 'jest') return parseJest(text, root);
+  if (folder !== '.' && runner === 'pytest') throw new Error('Python tests in a subfolder are not set up yet');
+  return parseJunit(text, root, runner);
+}
 
 export const count = (report: Report, status: TestResult['status']) => report.tests.filter((t) => t.status === status).length;

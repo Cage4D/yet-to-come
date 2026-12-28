@@ -47,6 +47,10 @@ const shown = () => { db.prepare("UPDATE repo SET githubUrl = 'https://github.co
 const fixes = () => db.prepare('SELECT status, attempts FROM fix').all();
 
 describe('fixing what we saw', () => {
+  it("never writes a fix for someone else's project", async () => {
+    await expect(proveFix({ db, machines, slug: 'tough-cookie', draft: async () => { throw new Error('asked the agent'); }, tell: () => {}, secrets: [] })).rejects.toThrow(/isn't ours/);
+  });
+
   it('proves a fix on a fresh copy, opens the pull request, and shows it on the visit', async () => {
     let orders = true;
     const id = await prove(async (root, broken, last) => { orders = existsSync(join(root, 'CLAUDE.md')) || existsSync(join(root, '.claude/settings.json')); expect(broken).toMatchObject({ file: 'src/offer.js', line: 3, code: OLD }); return edit(OLD, NEW)(root, broken, last); });

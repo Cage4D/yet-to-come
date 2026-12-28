@@ -8,9 +8,9 @@ const approved = 'docs/design/approved/';
 const text = (path: string) => readFileSync(path, 'utf8');
 const page = text(approved + 'index.html');
 
-/** Cage's correction, 28 December 2026: the clock is always on top of the window. These are the only lines it touches. */
+/** Cage's correction, 28 December 2026: the clock is always on top of the window, and its hands only turn clockwise. These are the only lines it touches. */
 const withoutClock = (script: string) => script
-  .replace(/let home = .*\n/, '').replace(/  if \(tall\) \{ const d = Math\.max[\s\S]*?(?=  if \(wall\) \{ wall\.position)/, '');
+  .replace(/let home = .*\n/, '').replace(/ {2}\/\/ midnight\. .*\n/, '').replace(/spin: -?7, duration/, 'spin: 7, duration').replace('place: 2, spin: -7 ', 'place: 2 ').replace(/  if \(tall\) \{ const d = Math\.max[\s\S]*?(?=  if \(wall\) \{ wall\.position)/, '');
 
 describe('the approved home page', () => {
   it('has the same words and structure, plus the links and the live section', () => {

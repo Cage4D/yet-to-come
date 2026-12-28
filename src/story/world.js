@@ -413,8 +413,8 @@ function plan() {
   const t = gsap.timeline({ paused: true, onUpdate: dateText });
   const show = (id, at) => t.fromTo(id, { autoAlpha: 0 }, { autoAlpha: 1, duration: .8, ease: 'none' }, at).fromTo(s, { veil: 0 }, { veil: 1, duration: .9, ease: 'none', immediateRender: false }, at - .2);
   const hide = (id, at) => t.to(id, { autoAlpha: 0, duration: .5, ease: 'none' }, at).to(s, { veil: 0, duration: .6, ease: 'none' }, at).to('.name', { autoAlpha: 0, duration: .4, ease: 'none' }, at);
-  // midnight. The hands run backwards into the Past
-  hide('#start', .35); t.to(s, { spin: 2 / 60, duration: .7, ease: 'none' }, .1).to(s, { zoom: 1, duration: 2.9, ease: 'sine.inOut' }, .4).to(s, { spin: -7, duration: 3.1, ease: 'power2.in' }, .95)
+  // midnight. The hands only ever run clockwise; they are set back for the morning while the clock is out of sight
+  hide('#start', .35); t.to(s, { spin: 2 / 60, duration: .7, ease: 'none' }, .1).to(s, { zoom: 1, duration: 2.9, ease: 'sine.inOut' }, .4).to(s, { spin: 7, duration: 3.1, ease: 'power2.in' }, .95)
     .to(s, { iris: 1, duration: 1.5, ease: 'power1.in' }, 2.95).to('.name', { autoAlpha: 1, duration: .5 }, 4.4);
   const back = at => t.to('.name', { autoAlpha: 1, duration: .5, ease: 'none' }, at);
   t.to(s, { road: 1, duration: 6.6, ease: 'sine.out' }, 3.1); show('#past', 5.4); hide('#past', 9.2);
@@ -422,7 +422,7 @@ function plan() {
   t.to(s, { into: 1, duration: 2.4, ease: 'power2.in' }, 9.2).to(s, { burst: 1, duration: 1.9, ease: 'sine.in' }, 9.7).set(s, { place: 1 }, 11.65).to(s, { burst: 0, duration: 1.7, ease: 'sine.out' }, 11.7)
     .to(s, { pull: 0, duration: 3, ease: 'power2.out' }, 11.7).to(s, { street: 1, duration: 6.4, ease: 'none' }, 11.7); back(13.4); show('#present', 14.2); hide('#present', 17.8);
   // the torch goes out; in the dark, the works begin to turn
-  t.to(s, { snuff: 1, duration: 2, ease: 'sine.in' }, 17.9).set(s, { place: 2 }, 20).to(s, { wake: 1, duration: 2.2, ease: 'sine.out' }, 20.1).to(s, { travel: 1, duration: 5.6, ease: 'power2.out' }, 20).to(s, { lamp: 1, duration: 4, ease: 'sine.inOut' }, 20.2).to(s, { hands: RACE, duration: 8.3, ease: 'sine.inOut' }, 20.2).to(s, { race: RACE * 186 / 364, duration: 3.3, ease: 'sine.inOut' }, 20.2);
+  t.to(s, { snuff: 1, duration: 2, ease: 'sine.in' }, 17.9).set(s, { place: 2, spin: -7 }, 20).to(s, { wake: 1, duration: 2.2, ease: 'sine.out' }, 20.1).to(s, { travel: 1, duration: 5.6, ease: 'power2.out' }, 20).to(s, { lamp: 1, duration: 4, ease: 'sine.inOut' }, 20.2).to(s, { hands: RACE, duration: 8.3, ease: 'sine.inOut' }, 20.2).to(s, { race: RACE * 186 / 364, duration: 3.3, ease: 'sine.inOut' }, 20.2);
   back(21.6); show('#yet', 22);
   t.to(s, { crackd: 1, duration: .8, ease: 'power2.out' }, 23.6).fromTo('#note', { autoAlpha: 0 }, { autoAlpha: 1, duration: .5, ease: 'none' }, 23.8).to('#note', { autoAlpha: 0, duration: .4, ease: 'none' }, 25.6);
   t.to(s, { race: RACE, duration: 2.8, ease: 'sine.inOut' }, 25.7).to(s, { ghost: 1, duration: 2, ease: 'sine.inOut' }, 26.2).fromTo('#say', { autoAlpha: 0 }, { autoAlpha: 1, duration: .8, ease: 'none' }, 28.4); hide('#yet', 32);

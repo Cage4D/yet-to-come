@@ -39,8 +39,12 @@ export function whatFailed(db: Db, before: string, after: string, key: string): 
   return null;
 }
 
-/** The agent's own words, cut to something a page can show. */
-const plain = (text: string) => text.replace(/[`*_#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 300);
+/** The agent's own first two sentences, whole. Anything after them is talk for a colleague, not for the page. */
+export function plain(text: string): string {
+  const said = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text.replace(/[`*_#]/g, '').replace(/\s+/g, ' ').trim())].map((s) => s.segment.trim()).slice(0, 2);
+  while (said.length > 1 && said.join(' ').length > 300) said.pop();
+  return said.join(' ').slice(0, 300);
+}
 
 type Options = { db: Db; machines: Machines; slug: string; draft: Drafter; tell: Tell; onEvent?: (e: VisitEvent) => void; secrets?: string[] };
 /**

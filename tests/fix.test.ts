@@ -9,7 +9,7 @@ import { migrate } from '@/db/migrations';
 import { seedRepos } from '@/db/seed-repos';
 import { getVisit } from '@/db/visits';
 import { askFor, type Drafter } from '@/fix/agent';
-import { openFix, proveFix } from '@/fix/fix';
+import { openFix, plain, proveFix } from '@/fix/fix';
 import { GitHub } from '@/fix/github';
 import { checkPatch } from '@/fix/patch';
 import type { Machines } from '@/worker/sprites';
@@ -106,3 +106,7 @@ describe('what a patch may change', () => {
   it.each([['nothing', ''], ['six files', [1, 2, 3, 4, 5, 6].map((n) => diff(`src/${n}.js`)).join('')], ['a new file', diff('src/a.js', 'new file mode 100644\n')], ['a deleted file', diff('src/a.js', 'deleted file mode 100644\n')], ['a rename', 'diff --git a/x.js b/y.js\nrename from x.js\n'], ['a key', diff('src/a.js') + '+sk-secret\n']])('refuses %s', (_, text) => expect(checkPatch(text, ['sk-secret'])).toHaveProperty('refused'));
 });
 it('never tells the agent the answer', () => expect(askFor({ title: 't', key: 'k', message: null, breaksOn: null, file: null, line: null, code: null, futureDate: '2027-12-25' }, null)).not.toMatch(/getUTCFullYear|Date\.UTC/));
+it('keeps only two whole sentences of what the agent says', () => {
+  expect(plain('The **date** was typed in.\nNow it moves each year. One thing to know before you rel')).toBe('The date was typed in. Now it moves each year.');
+  expect(plain(`Short. L${'ong '.repeat(80)}.`)).toBe('Short.');
+});

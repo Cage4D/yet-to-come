@@ -29,7 +29,7 @@ const diff = {
   removed: ["const ENDS_ON = new Date('2027-06-30');"],
   added: ['const ENDS_ON = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1));'],
 };
-const proof = { visitId: 'example', testCount: 6, futureDate: '2027-12-25' };
+const proof = { visitId: 'example', testCount: 6, all: true, futureDate: '2027-12-25' };
 const none = () => {};
 
 function Part({ name, theme = 'night', children }: { name: string; theme?: 'night' | 'morning'; children: ReactNode }) {

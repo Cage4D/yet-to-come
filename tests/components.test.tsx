@@ -32,7 +32,7 @@ describe('components', () => {
   });
   it('says so when a person opened the pull request', () => {
     const at = (openedBy: 'agent' | 'hand') => text(html(<FixView summary="s" diff={{ removed: [], added: [] }} openedBy={openedBy}
-      proof={{ visitId: 'v', testCount: 6, futureDate: '2027-12-25' }} pullRequestUrl="https://github.com" />));
+      proof={{ visitId: 'v', testCount: 6, all: true, futureDate: '2027-12-25' }} pullRequestUrl="https://github.com" />));
     expect(at('hand')).toContain('by hand'); expect(at('agent')).not.toContain('by hand');
   });
   it('keeps the footer word for word, with both credit links', () => {

@@ -42,12 +42,13 @@ export const changedLines = (diff: string | null, mark: '-' | '+') =>
 
 function openFix(db: Db, findingId: string): Fix | null {
   const f = db.prepare(`
-    SELECT f.*, v.futureDate, (SELECT passed FROM ghost_run WHERE visitId = f.proofVisitId AND ghost = 'future') AS testCount
+    SELECT f.*, v.futureDate, (SELECT passed FROM ghost_run WHERE visitId = f.proofVisitId AND ghost = 'future') AS testCount,
+      (SELECT sum(failed) FROM ghost_run WHERE visitId = f.proofVisitId AND ghost <> 'past') AS stillFailing
     FROM fix f JOIN visit v ON v.id = f.proofVisitId WHERE f.findingId = ? AND f.status = 'open' ORDER BY f.createdAt DESC LIMIT 1`).get(findingId) as Row | undefined;
   if (!f || f.testCount === null) return null;
   return {
     id: f.id, findingId, status: f.status, summary: f.summary, removed: changedLines(f.diff, '-'), added: changedLines(f.diff, '+'),
-    proof: { visitId: f.proofVisitId, testCount: f.testCount, futureDate: f.futureDate }, pullRequestUrl: f.pullRequestUrl, openedBy: f.openedBy,
+    proof: { visitId: f.proofVisitId, testCount: f.testCount, all: !f.stillFailing, futureDate: f.futureDate }, pullRequestUrl: f.pullRequestUrl, openedBy: f.openedBy,
   };
 }
 

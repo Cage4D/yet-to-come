@@ -21,6 +21,7 @@ export type Machines = {
   ghosts(): Promise<string[]>;
   fork(checkpointId: string, ghost: string): Promise<void>;
   run(name: string, argv: string[], options: RunOptions): Promise<string>;
+  put(name: string, path: string, text: string): Promise<void>;
   remove(ghost: string): Promise<void>;
 };
 

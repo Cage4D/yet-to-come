@@ -16,7 +16,7 @@ export function FixView({ summary, diff, proof, pullRequestUrl, openedBy }: Prop
       <h2 className="ytc-title" tabIndex={-1}>It&apos;s not too late.</h2>
       <p className="ytc-measure">{summary}</p>
       <CodeChange removed={diff.removed} added={diff.added} />
-      <p>All {proof.testCount} tests pass today and on {formatDay(proof.futureDate)}.</p>
+      <p>{proof.all ? 'All ' : ''}{proof.testCount} tests pass today and on {formatDay(proof.futureDate)}.</p>
       {openedBy === 'hand' && <p className="ytc-fine">Cage opened this pull request by hand.</p>}
       <a className="ytc-link" href={pullRequestUrl}>View the pull request</a>
     </section>

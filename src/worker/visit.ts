@@ -98,8 +98,8 @@ export function recorder(db: Db, visitId: string, onEvent: (event: VisitEvent) =
   };
 }
 
-/** One visit on one Ghost, which is deleted whatever happens. Returns the reason if it failed. */
-export async function runVisit(db: Db, sprites: Machines, visitId: string, onEvent?: (event: VisitEvent) => void): Promise<string | null> {
+/** One visit on one Ghost, which is deleted whatever happens. A patch changes today's code on that Ghost only. Returns the reason if it failed. */
+export async function runVisit(db: Db, sprites: Machines, visitId: string, onEvent?: (event: VisitEvent) => void, patch?: string): Promise<string | null> {
   const { futureDate, ...repo } = db.prepare(`
     SELECT r.id, r.slug, r.runner, r.checkpointId, v.futureDate FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ?`).get(visitId) as RepoRow & { futureDate: string };
   const save = recorder(db, visitId, onEvent);
@@ -112,7 +112,11 @@ export async function runVisit(db: Db, sprites: Machines, visitId: string, onEve
     await sprites.fork(repo.checkpointId!, ghost);
     copied = true;
     save.event('forked', { ms: Date.now() - started });
-    const order: VisitOrder = { runner: repo.runner, futureDate, past: '/work/past', present: '/work/present' };
+    if (patch) {
+      await sprites.put(ghost, '/opt/ytc/fix.patch', patch);
+      await sprites.run(ghost, ['git', '-C', '/work/present', 'apply', '--whitespace=nowarn', '/opt/ytc/fix.patch'], { ms: 30_000 });
+    }
+    const order: VisitOrder = { runner: repo.runner, futureDate, past: '/work/past', present: '/work/present', proof: patch !== undefined };
     await sprites.run(ghost, ['node', '/opt/ytc/run-visit.mjs', JSON.stringify(order)], { ms: 360_000, onLine: (l) => { reason = save.line(l) ?? reason; } });
     if (!save.over) reason = 'The Ghost stopped without a verdict';
   } catch (error) {

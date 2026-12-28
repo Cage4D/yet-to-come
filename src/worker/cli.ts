@@ -1,6 +1,9 @@
 import { type Db, openDb } from '@/db';
 import { formatDay } from '@/shared/dates';
 import type { VisitEvent } from '@/shared/schema';
+import { claude } from '@/fix/agent';
+import { openFix, proveFix } from '@/fix/fix';
+import { findConnector, GitHub } from '@/fix/github';
 import { loadKey } from './key';
 import { withLock } from './lock';
 import { prepare } from './prepare';
@@ -8,7 +11,7 @@ import { tidy } from './queue';
 import { Sprites } from './sprites';
 import { createVisit, runVisit } from './visit';
 
-/** Owner commands, run on Home: pnpm ytc prepare <slug>, visit <slug>, cleanup. */
+/** Owner commands, run on Home: pnpm ytc prepare <slug>, visit <slug>, fix <slug>, open <slug>, cleanup. */
 const [command, slug] = process.argv.slice(2);
 const started = Date.now();
 const tell = (line: string) => console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)} s  ${line}`);
@@ -49,12 +52,26 @@ async function main() {
       tell(`${f.title}: breaks ${f.breaksOn ? `on ${formatDay(f.breaksOn)}` : 'by Christmas 2027'}, ${f.file}, line ${f.line} (${f.lineRule}): ${f.code}`);
     tell(`Visit ${id} finished. Ghosts left: ${(await sprites.ghosts()).length}`);
     if (reason) throw new Error(reason);
+  } else if (command === 'fix' && slug) {
+    const id = await alone(db, async () => {
+      await tidy(db, sprites);
+      return proveFix({ db, machines: sprites, slug, draft: claude, tell, onEvent: show, secrets: [loadKey()] });
+    });
+    if (id) {
+      const f = db.prepare('SELECT summary, diff FROM fix WHERE id = ?').get(id) as { summary: string; diff: string };
+      console.log(`\n${f.summary}\n\n${f.diff}`);
+      tell(`Proven, and not on GitHub yet. To open the pull request: pnpm ytc open ${slug}`);
+    }
+  } else if (command === 'open' && slug) {
+    const connector = await findConnector();
+    if (!connector) throw new Error("GitHub isn't connected");
+    await openFix({ db, github: new GitHub(connector), slug, tell });
   } else if (command === 'cleanup') {
     const left = (await sprites.ghosts()).length;
     await alone(db, () => tidy(db, sprites));
     tell(`Deleted ${left} Ghosts`);
   } else {
-    console.error('Use: pnpm ytc prepare <slug> | visit <slug> | cleanup');
+    console.error('Use: pnpm ytc prepare <slug> | visit <slug> | fix <slug> | open <slug> | cleanup');
     process.exitCode = 1;
   }
   db.close();

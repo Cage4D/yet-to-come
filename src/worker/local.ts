@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import type { Db } from '@/db';
@@ -44,7 +44,9 @@ export class LocalMachines implements Machines {
     if (!ghost.startsWith(GHOST_PREFIX)) throw new Error(`Refusing to delete ${ghost}`);
     rmSync(join(ROOT, ghost), { recursive: true, force: true });
   }
+  put = async (ghost: string, path: string, text: string) => writeFileSync(join(ROOT, ghost, basename(path)), text);
   async run(ghost: string, argv: string[], { onLine, ms }: RunOptions) {
+    if (argv[0] === 'git') return (await promisify(execFile)('git', ['-C', join(ROOT, ghost, 'present'), 'apply', '--whitespace=nowarn', join(ROOT, ghost, basename(argv.at(-1)!))])).stdout;
     const order = { ...(JSON.parse(argv.at(-1)!) as VisitOrder), past: join(ROOT, ghost, 'past'), present: join(ROOT, ghost, 'present') };
     const child = spawn('node', [join(ROOT, 'run-visit.mjs'), JSON.stringify(order)], { env: this.#env, stdio: ['ignore', 'pipe', 'inherit'], timeout: ms });
     const out: string[] = [];

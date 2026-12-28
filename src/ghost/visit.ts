@@ -60,6 +60,8 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
     if (!broken.length) return say({ type: 'verdict', verdict: 'safe' });
     for (const t of broken) say({ type: 'difference', testId: t.id, message: t.message });
 
+    if (order.proof) return say({ type: 'verdict', verdict: 'breaks' });
+
     const days = await findDays(broken.map((t) => t.id), today, futureDate, async (day, ids) => {
       const report = await runTests({ runner, root: present, clock: `${day} 12:00:00`, ms, files: filesOf(ids) });
       const failing = new Set(compare(now, report).broken.map((t) => t.id).filter((id) => ids.includes(id)));

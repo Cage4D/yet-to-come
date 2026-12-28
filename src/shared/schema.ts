@@ -69,7 +69,7 @@ export const SeenFinding = FindingBase.extend({
 export const ScheduledFinding = FindingBase.extend({ kind: z.literal('scheduled'), breaksOn: Day, sourceUrl: HttpsUrl });
 export const Finding = z.discriminatedUnion('kind', [SeenFinding, ScheduledFinding]);
 
-export const FixProof = z.object({ visitId: z.string(), testCount: Count, futureDate: Day });
+export const FixProof = z.object({ visitId: z.string(), testCount: Count, all: z.boolean(), futureDate: Day });
 export const Fix = z.object({
   id: z.string(),
   findingId: z.string(),

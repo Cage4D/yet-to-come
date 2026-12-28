@@ -70,7 +70,7 @@ export async function proveFix({ db, machines, slug, draft, tell, onEvent, secre
   if (!seen || !finding) { tell('There is nothing new to fix'); return null; }
 
   const id = newId();
-  db.prepare(`INSERT INTO fix (id, findingId, status, attempts, createdAt) VALUES (?, ?, 'drafting', 0, ?)`).run(id, finding.id, new Date().toISOString());
+  db.prepare(`INSERT INTO fix (id, findingId, status, attempts, writtenBy, createdAt) VALUES (?, ?, 'drafting', 0, 'agent', ?)`).run(id, finding.id, new Date().toISOString());
   const set = (change: Record<string, unknown>) => db.prepare(`UPDATE fix SET ${Object.keys(change).map((k) => `${k} = @${k}`).join(', ')} WHERE id = @id`).run({ ...change, id });
   let wrong: string | null = null;
   try {
@@ -144,7 +144,7 @@ export async function openFix({ db, github, slug, tell }: { db: Db; github: GitH
     const mended = results(db, f.proofVisitId);
     const others = db.prepare(`SELECT id, "key" FROM finding WHERE repoId = ? AND kind = 'seen' AND state <> 'gone' AND NOT EXISTS (SELECT 1 FROM fix WHERE findingId = finding.id)`).all(repo.id) as { id: string; key: string }[];
     for (const o of others) if (mended.present.has(o.key) && mended.future.has(o.key)) {
-      db.prepare(`INSERT INTO fix (id, findingId, status, attempts, summary, diff, proofVisitId, pullRequestUrl, openedBy, createdAt) SELECT ?, ?, status, attempts, summary, diff, proofVisitId, pullRequestUrl, openedBy, createdAt FROM fix WHERE id = ?`).run(newId(), o.id, f.id);
+      db.prepare(`INSERT INTO fix (id, findingId, status, attempts, summary, diff, proofVisitId, pullRequestUrl, writtenBy, openedBy, createdAt) SELECT ?, ?, status, attempts, summary, diff, proofVisitId, pullRequestUrl, writtenBy, openedBy, createdAt FROM fix WHERE id = ?`).run(newId(), o.id, f.id);
     }
   })();
   tell(`Opened ${url}`);

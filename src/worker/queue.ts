@@ -46,7 +46,7 @@ export async function step(db: Db, machines: Machines, tell: (line: string) => v
 export const heartbeat = (db: Db) => db.prepare('INSERT INTO worker VALUES (1, @t) ON CONFLICT (id) DO UPDATE SET seenAt = @t').run({ t: Date.now() });
 
 /** A running service doesn't keep a Sprite awake, so ask for it while there's work. Does nothing off Fly. */
-const keepAwake = (...args: string[]) => execFile('sprite-env', ['keep-awake', ...args], () => {});
+export const keepAwake = (...args: string[]) => execFile('sprite-env', ['keep-awake', ...args], () => {});
 
 export async function work(db: Db, machines: Machines, { live, tell, stopped }: { live: boolean; tell: (line: string) => void; stopped: () => boolean }) {
   heartbeat(db);

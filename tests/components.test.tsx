@@ -32,8 +32,9 @@ describe('components', () => {
   });
   it('says so when a person opened the pull request', () => {
     const at = (openedBy: 'agent' | 'hand') => text(html(<FixView summary="s" diff={{ removed: [], added: [] }} openedBy={openedBy}
-      proof={{ visitId: 'v', testCount: 6, all: true, futureDate: '2027-12-25' }} pullRequestUrl="https://github.com" />));
+      proof={{ visitId: 'v', testCount: 6, all: true, futureDate: '2027-12-25', days: { count: 13, from: '2027-06-30', to: '2028-06-24' } }} pullRequestUrl="https://github.com" writtenBy="agent" writtenAt="2026-12-28T10:00:00Z" />));
     expect(at('hand')).toContain('by hand'); expect(at('agent')).not.toContain('by hand');
+    expect(at('agent')).toContain('Claude Code wrote this change on 28 December 2026.'); expect(at('agent')).toContain('all 13 days we tried, from 30 June 2027 to 24 June 2028');
   });
   it('keeps the footer word for word, with both credit links', () => {
     const approved = readFileSync('docs/design/approved/index.html', 'utf8').match(/<footer><p>([\s\S]*?)<\/p>/)![1]!;

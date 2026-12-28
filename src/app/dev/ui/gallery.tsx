@@ -29,7 +29,7 @@ const diff = {
   removed: ["const ENDS_ON = new Date('2027-06-30');"],
   added: ['const ENDS_ON = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1));'],
 };
-const proof = { visitId: 'example', testCount: 6, all: true, futureDate: '2027-12-25' };
+const proof = { visitId: 'example', testCount: 6, all: true, futureDate: '2027-12-25', days: { count: 13, from: '2027-06-30', to: '2028-06-24' } };
 const none = () => {};
 
 function Part({ name, theme = 'night', children }: { name: string; theme?: 'night' | 'morning'; children: ReactNode }) {
@@ -84,14 +84,14 @@ export function Gallery() {
       <Part name="Gravestone"><Gravestone {...stone} breaksOn="2027-06-30" more={{ count: 1, href: '#more' }} onWake={none} /></Part>
       <Part name="Gravestone, no exact day, no fix yet"><Gravestone {...stone} breaksOn={null} /></Part>
       <Part name="CodeChange" theme="morning"><CodeChange {...diff} /></Part>
-      <Part name="FixView" theme="morning"><FixView summary="The coupon's end date was typed into the code. Now the code works it out each year." diff={diff} proof={proof} pullRequestUrl="https://github.com/Cage4D/humbug-coupons/pulls" openedBy="agent" /></Part>
-      <Part name="FixView, opened by hand" theme="morning"><FixView summary="The coupon's end date was typed into the code." diff={diff} proof={proof} pullRequestUrl="https://github.com/Cage4D/humbug-coupons/pulls" openedBy="hand" /></Part>
+      <Part name="FixView" theme="morning"><FixView summary="The coupon's end date was typed into the code. Now the code works it out each year." diff={diff} proof={proof} pullRequestUrl="https://github.com/Cage4D/humbug-coupons/pulls" openedBy="agent" writtenBy="agent" writtenAt="2026-12-28T10:00:00Z" /></Part>
+      <Part name="FixView, opened by hand" theme="morning"><FixView summary="The coupon's end date was typed into the code." diff={diff} proof={proof} pullRequestUrl="https://github.com/Cage4D/humbug-coupons/pulls" openedBy="hand" writtenBy="agent" writtenAt="2026-12-28T10:00:00Z" /></Part>
       <Part name="SafeResult" theme="morning"><SafeResult testCount={551} /></Part>
       <Part name="EndDateList" theme="morning"><EndDateList items={endDates} /></Part>
       <Part name="LedgerNight" theme="morning">
-        <LedgerNight heading="Last night" night={{ nightOf: '2026-12-27', entries: [
-          { repoSlug: 'humbug-coupons', repoName: 'humbug-coupons', message: 'Found a new failure and opened a fix', pullRequestUrl: 'https://github.com/Cage4D/humbug-coupons/pulls' },
-          { repoSlug: 'rowproof', repoName: 'Rowproof', message: 'Nothing new', pullRequestUrl: null },
+        <LedgerNight heading="Last night" night={{ nightOf: '2026-12-27', checked: 2, tests: 557, found: 1, entries: [
+          { repoSlug: 'humbug-coupons', repoName: 'humbug-coupons', isSample: true, visitId: 'example', message: 'Found a new failure and opened a fix', pullRequestUrl: 'https://github.com/Cage4D/humbug-coupons/pulls' },
+          { repoSlug: 'rowproof', repoName: 'Rowproof', isSample: false, visitId: 'example-2', message: 'Nothing new', pullRequestUrl: null },
         ] }} />
       </Part>
       <Part name="Notice, in line"><Notice title="You're number 2 in line." body="Visits run one at a time." action={{ label: 'See the last visit', href: '#' }} /></Part>

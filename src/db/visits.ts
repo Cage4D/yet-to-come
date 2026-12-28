@@ -40,27 +40,33 @@ export const listRepos = (db: Db): RepoCard[] =>
 export const changedLines = (diff: string | null, mark: '-' | '+') =>
   (diff ?? '').split('\n').filter((l) => l.startsWith(mark) && !l.startsWith(mark.repeat(3))).map((l) => l.slice(1));
 
-function openFix(db: Db, findingId: string): Fix | null {
+export function openFix(db: Db, findingId: string): Fix | null {
   const f = db.prepare(`
     SELECT f.*, v.futureDate, (SELECT passed FROM ghost_run WHERE visitId = f.proofVisitId AND ghost = 'future') AS testCount,
       (SELECT sum(failed) FROM ghost_run WHERE visitId = f.proofVisitId AND ghost <> 'past') AS stillFailing
     FROM fix f JOIN visit v ON v.id = f.proofVisitId WHERE f.findingId = ? AND f.status = 'open' ORDER BY f.createdAt DESC LIMIT 1`).get(findingId) as Row | undefined;
   if (!f || f.testCount === null) return null;
+  const days = eventsAfter(db, f.proofVisitId, 0).flatMap((e) => (e.type === 'dating' && e.payload.passed ? [e.payload.triedDate] : [])).sort();
   return {
     id: f.id, findingId, status: f.status, summary: f.summary, removed: changedLines(f.diff, '-'), added: changedLines(f.diff, '+'),
-    proof: { visitId: f.proofVisitId, testCount: f.testCount, all: !f.stillFailing, futureDate: f.futureDate }, pullRequestUrl: f.pullRequestUrl, openedBy: f.openedBy,
+    proof: { visitId: f.proofVisitId, testCount: f.testCount, all: !f.stillFailing, futureDate: f.futureDate, days: days.length ? { count: days.length, from: days[0]!, to: days.at(-1)! } : null },
+    pullRequestUrl: f.pullRequestUrl, writtenBy: f.writtenBy, openedBy: f.openedBy, createdAt: f.createdAt,
   };
 }
+
+/** What one visit found, as it was then, the earliest first. */
+export const findingsOf = (db: Db, visitId: string) => db.prepare(`
+  SELECT vf.*, f.id, f.kind, f.state, f.firstSeenAt, f.lastSeenAt FROM visit_finding vf JOIN finding f ON f.id = vf.findingId WHERE vf.visitId = ? ORDER BY vf.place`).all(visitId) as SeenFinding[];
 
 export function getVisit(db: Db, id: string): VisitDetail | null {
   const v = db.prepare(`SELECT v.*, r.slug, r.name, r.language, r.isSample, r.githubUrl FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ?`).get(id) as Row | undefined;
   if (!v) return null;
   const runs = db.prepare(`SELECT * FROM ghost_run WHERE visitId = ? ORDER BY CASE ghost WHEN 'past' THEN 0 WHEN 'present' THEN 1 ELSE 2 END`).all(id) as Row[];
-  const findings = (db.prepare(`
-    SELECT vf.*, f.id, f.kind, f.state, f.firstSeenAt, f.lastSeenAt FROM visit_finding vf JOIN finding f ON f.id = vf.findingId WHERE vf.visitId = ? ORDER BY vf.place`).all(id) as Row[]) as SeenFinding[];
+  const findings = findingsOf(db, id);
   const present = runs.find((r) => r.ghost === 'present');
   return VisitDetail.parse({
     ...v,
+    isProof: v.trigger === 'fix_check',
     repo: { slug: v.slug, name: v.name, language: v.language, isSample: !!v.isSample, githubUrl: v.githubUrl },
     position: v.status === 'queued' ? ahead(db, id) : null,
     runs: runs.map((r) => ({ ...r, log: JSON.parse(r.logTail) }) as unknown as GhostRun),

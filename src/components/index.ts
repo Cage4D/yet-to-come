@@ -8,6 +8,7 @@ export { Gravestone } from './Gravestone';
 export { HowItWorks } from './HowItWorks';
 export { LastVisitLink } from './LastVisitLink';
 export { LedgerNight } from './LedgerNight';
+export { LedgerProjects } from './LedgerProjects';
 export { LiveLog } from './LiveLog';
 export { Notice } from './Notice';
 export { RepoPicker } from './RepoPicker';

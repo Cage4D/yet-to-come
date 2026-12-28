@@ -7,9 +7,12 @@ type Own = { slug: string; name: string; repo: string; language: 'node' | 'pytho
 /** Repo rows only. Visits, findings, fixes and log entries always come from real runs. */
 export const REPOS: Own[] = [
   { slug: 'humbug-coupons', name: 'humbug-coupons', repo: 'humbug-coupons', language: 'node', runner: 'node-test', isSample: 1, isFeatured: 1, isPublic: 1, nightly: 1 },
-  { slug: 'countersign', name: 'Countersign', repo: 'countersign', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 1, nightly: 1 },
-  { slug: 'rowproof', name: 'Rowproof', repo: 'Rowproof', language: 'python', runner: 'pytest', isSample: 0, isFeatured: 0, isPublic: 1, nightly: 1 },
-  { slug: 'paper-trail', name: 'Paper Trail', repo: 'paper-trail', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1 },
+  { slug: 'countersign', name: 'Countersign', repo: 'countersign', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 1, nightly: 1,
+    setup: { folders: ['packages/shared', 'packages/jobs', 'apps/api', 'apps/web', 'scripts'], noScripts: true } },
+  // Python projects can't be installed yet, so this one waits.
+  { slug: 'rowproof', name: 'Rowproof', repo: 'Rowproof', language: 'python', runner: 'pytest', isSample: 0, isFeatured: 0, isPublic: 1, nightly: 0 },
+  { slug: 'paper-trail', name: 'Paper Trail', repo: 'paper-trail', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1,
+    setup: { folders: ['packages/shared', 'packages/core', 'apps/web', 'apps/api'], noScripts: true } },
   { slug: 'keel', name: 'Keel', repo: 'Keel', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1,
     setup: { noScripts: true } }, // Prisma's own script downloads from a site the install rules block
   { slug: 'proofmark', name: 'Proofmark', repo: 'Proofmark', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1,

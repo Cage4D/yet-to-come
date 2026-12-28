@@ -4,6 +4,7 @@ import { ClockShift, EndDateList, FixView, GhostPanel, Gravestone, Notice, SafeR
 import { callTheGhosts } from '@/shared/call';
 import { formatDay } from '@/shared/dates';
 import type { VisitDetail, VisitErrorCode } from '@/shared/schema';
+import { tooLittle, visitWords } from '@/shared/words';
 import { GHOSTS, type VisitView } from '@/shared/visit-view';
 import { useVisit } from './use-visit';
 
@@ -21,6 +22,7 @@ const CLOCK_MS = 2300, READ_MS = 4500;
 function spoken(view: VisitView): string {
   if (view.stage === 'queued' && view.position > 0) return `You're number ${view.position} in line.`;
   if (view.verdict === 'breaks') return 'Finished. A test that passes today fails next Christmas.';
+  if (view.verdict === 'safe' && view.ghosts.present.counts && tooLittle(view.ghosts.present.counts.passed, view.ghosts.present.counts.failed)) return "Finished. Too few tests ran to say it's safe.";
   if (view.verdict === 'safe') return "Finished. You're safe until next Christmas.";
   if (view.verdict === 'baseline_failing') return "This project's tests don't pass today, so we can't compare.";
   if (view.errorCode) return WENT_WRONG[view.errorCode];
@@ -113,6 +115,7 @@ export function Visit({ first }: { first: VisitDetail }) {
   const finished = view.stage === 'done' || view.stage === 'failed';
 
   const wake = () => { setAwake(true); requestAnimationFrame(() => { show(morning.current!); morning.current!.querySelector('h2')!.focus({ preventScroll: true }); }); };
+  const present = view.ghosts.present.counts, little = present !== null && tooLittle(present.passed, present.failed);
   const theme = awake || view.verdict === 'safe' ? 'morning' : 'night';
 
   return (
@@ -127,7 +130,7 @@ export function Visit({ first }: { first: VisitDetail }) {
           </div>
           {repo.isSample && <p className="ytc-fine">We made this small project for the demo. The tests, the failure and the fix are real.</p>}
           <Clock today={today} future={detail.futureDate} shifted={shifted} live={live && settled} follow={follow} />
-          {!live && finished && <p>This visit ran on {formatDay(detail.finishedAt ?? detail.createdAt)}.</p>}
+          {!live && finished && <p>{detail.isProof ? 'This run checked a fix' : 'This visit ran'} on {formatDay(detail.finishedAt ?? detail.createdAt)}.</p>}
           {waiting && <Notice title={`You're number ${view.position} in line.`} body="Visits run one at a time."
             action={detail.lastSavedVisit ? { label: 'See the last visit', href: `/visit/${detail.lastSavedVisit.id}` } : undefined} />}
           {calling && !lost && <p>Calling the ghosts…</p>}
@@ -155,7 +158,7 @@ export function Visit({ first }: { first: VisitDetail }) {
               more={detail.otherFindings.length ? { count: detail.otherFindings.length, href: '#more' } : undefined} onWake={canWake ? wake : undefined} />
           </Part>
           {awake && fix && <div ref={morning} className="visit-part is-screen">
-            <FixView summary={fix.summary!} diff={fix} proof={fix.proof!} pullRequestUrl={fix.pullRequestUrl!} openedBy={fix.openedBy ?? 'agent'} />
+            <FixView summary={fix.summary!} diff={fix} proof={fix.proof!} pullRequestUrl={fix.pullRequestUrl!} openedBy={fix.openedBy ?? 'agent'} writtenBy={fix.writtenBy} writtenAt={fix.createdAt} />
           </div>}
           {detail.otherFindings.length > 0 && <section id="more" className="visit-part ytc-stack">
             <h2 className="ytc-heading">Also breaking</h2>
@@ -166,7 +169,8 @@ export function Visit({ first }: { first: VisitDetail }) {
         </>}
 
         {view.verdict === 'safe' && <Part live={live} follow={follow}>
-          <SafeResult testCount={view.ghosts.future.counts?.passed ?? 0} all={!detail.alreadyFailing.length && !view.ghosts.future.counts?.failed} />
+          {little ? <Notice title="Too few tests ran to say it's safe." body={visitWords({ verdict: 'safe', passedToday: present!.passed, failedToday: present!.failed, broken: 0, futureDate: detail.futureDate })} />
+          : <SafeResult testCount={view.ghosts.future.counts?.passed ?? 0} all={!detail.alreadyFailing.length && !view.ghosts.future.counts?.failed} />}
         </Part>}
         {(view.verdict === 'safe' || view.verdict === 'breaks') && detail.endDates.length > 0 && <div className="visit-part"><EndDateList items={detail.endDates} /></div>}
       </main>

@@ -69,7 +69,10 @@ export const SeenFinding = FindingBase.extend({
 export const ScheduledFinding = FindingBase.extend({ kind: z.literal('scheduled'), breaksOn: Day, sourceUrl: HttpsUrl });
 export const Finding = z.discriminatedUnion('kind', [SeenFinding, ScheduledFinding]);
 
-export const FixProof = z.object({ visitId: z.string(), testCount: Count, all: z.boolean(), futureDate: Day });
+export const FixProof = z.object({
+  visitId: z.string(), testCount: Count, all: z.boolean(), futureDate: Day,
+  days: z.object({ count: z.int().positive(), from: Day, to: Day }).nullable(), // the broken test also passed on each of these
+});
 export const Fix = z.object({
   id: z.string(),
   findingId: z.string(),
@@ -79,7 +82,9 @@ export const Fix = z.object({
   added: z.array(z.string()),
   proof: FixProof.nullable(),
   pullRequestUrl: HttpsUrl.nullable(),
+  writtenBy: z.enum(['agent', 'hand']).nullable(),
   openedBy: z.enum(['agent', 'hand']).nullable(),
+  createdAt: Time,
 });
 
 const event = <T extends string, P extends z.ZodRawShape>(type: T, payload: P) =>
@@ -98,6 +103,7 @@ export const VisitEvent = z.discriminatedUnion('type', [
 
 export const VisitDetail = z.object({
   id: z.string(),
+  isProof: z.boolean(), // it ran a fix, not the project as it is
   repo: z.object({ slug: z.string(), name: z.string(), language: Language, isSample: z.boolean(), githubUrl: HttpsUrl }),
   status: VisitStatus,
   verdict: Verdict.nullable(),
@@ -122,17 +128,23 @@ export const VisitDetail = z.object({
 export const LedgerEntry = z.object({
   repoSlug: z.string().nullable(),
   repoName: z.string().nullable(),
+  isSample: z.boolean(),
   message: z.string(),
+  visitId: z.string().nullable(),
   pullRequestUrl: HttpsUrl.nullable(),
 });
-export const LedgerNight = z.object({ nightOf: Day, entries: z.array(LedgerEntry) });
+/** `tests` counts the ones that pass today, which are the ones we can compare. */
+export const LedgerNight = z.object({ nightOf: Day, checked: Count, tests: Count, found: Count, entries: z.array(LedgerEntry) });
 export const LedgerRepo = z.object({
   slug: z.string(),
   name: z.string(),
   isSample: z.boolean(),
-  findings: z.array(z.object({ finding: Finding, fix: Fix.nullable() })),
+  githubUrl: HttpsUrl,
+  filesRun: Count.nullable(), // null means the whole suite
+  visit: z.object({ id: z.string(), commit: z.string(), finishedAt: Time, verdict: Verdict, futureDate: Day, passedToday: Count, failedToday: Count, broken: Count }),
+  findings: z.array(z.object({ finding: SeenFinding, fix: Fix.nullable() })),
 });
-export const Ledger = z.object({ repos: z.array(LedgerRepo), nights: z.array(LedgerNight), nextCursor: z.string().nullable() });
+export const Ledger = z.object({ repos: z.array(LedgerRepo), openSource: z.array(LedgerRepo), nights: z.array(LedgerNight), nextCursor: z.string().nullable() });
 
 export const CreateVisitRequest = z.strictObject({ repoSlug: z.string().min(1).max(80) });
 export const CreateVisitResponse = z.object({ visitId: z.string(), position: Count });
@@ -159,5 +171,6 @@ export type Fix = z.infer<typeof Fix>;
 export type VisitEvent = z.infer<typeof VisitEvent>;
 export type VisitDetail = z.infer<typeof VisitDetail>;
 export type LedgerNight = z.infer<typeof LedgerNight>;
+export type LedgerRepo = z.infer<typeof LedgerRepo>;
 export type Ledger = z.infer<typeof Ledger>;
 export type ApiError = z.infer<typeof ApiError>;

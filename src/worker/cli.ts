@@ -6,12 +6,13 @@ import { openFix, proveFix } from '@/fix/fix';
 import { findConnector, GitHub } from '@/fix/github';
 import { loadKey } from './key';
 import { withLock } from './lock';
+import { nightly, note, tonight } from './nightly';
 import { prepare } from './prepare';
-import { tidy } from './queue';
+import { keepAwake, tidy } from './queue';
 import { Sprites } from './sprites';
 import { createVisit, runVisit } from './visit';
 
-/** Owner commands, run on Home: pnpm ytc prepare <slug>, visit <slug>, fix <slug>, open <slug>, cleanup. */
+/** Owner commands, run on Home: pnpm ytc prepare <slug>, visit <slug>, fix <slug>, open <slug>, nightly, cleanup. */
 const [command, slug] = process.argv.slice(2);
 const started = Date.now();
 const tell = (line: string) => console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)} s  ${line}`);
@@ -65,13 +66,24 @@ async function main() {
   } else if (command === 'open' && slug) {
     const connector = await findConnector();
     if (!connector) throw new Error("GitHub isn't connected");
-    await openFix({ db, github: new GitHub(connector), slug, tell });
+    const url = await openFix({ db, github: new GitHub(connector), slug, tell });
+    if (url) note(db, tonight(), db.prepare('SELECT id FROM repo WHERE slug = ?').pluck().get(slug) as string, 'open', 'Opened a pull request with the fix.', { url });
+  } else if (command === 'nightly') {
+    const connector = await findConnector();
+    keepAwake('--for', '15m');
+    const renew = setInterval(() => keepAwake('--for', '15m'), 600_000);
+    try {
+      await nightly({ db, machines: sprites, github: connector ? new GitHub(connector) : null, draft: claude, prepare: (s) => prepare(db, sprites, s, tell), tell, secrets: [loadKey()] });
+    } finally {
+      clearInterval(renew);
+    }
+    tell(`Finished. Ghosts left: ${(await sprites.ghosts()).length}`);
   } else if (command === 'cleanup') {
     const left = (await sprites.ghosts()).length;
     await alone(db, () => tidy(db, sprites));
     tell(`Deleted ${left} Ghosts`);
   } else {
-    console.error('Use: pnpm ytc prepare <slug> | visit <slug> | fix <slug> | open <slug> | cleanup');
+    console.error('Use: pnpm ytc prepare <slug> | visit <slug> | fix <slug> | open <slug> | nightly | cleanup');
     process.exitCode = 1;
   }
   db.close();

@@ -8,7 +8,7 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then echo "Commit yo
 release="$(git rev-parse --short HEAD)"
 
 echo "Sending $release"
-git archive --format=tar.gz HEAD -- package.json pnpm-lock.yaml pnpm-workspace.yaml next.config.ts tsconfig.json migrations public scripts src |
+git archive --format=tar.gz HEAD -- package.json pnpm-lock.yaml pnpm-workspace.yaml next.config.ts tsconfig.json docs/design-system migrations public scripts src |
   fly sprites exec --stdin "${home[@]}" -- bash -c "mkdir -p ~/releases/$release && tar xz -C ~/releases/$release"
 
 echo "Building"

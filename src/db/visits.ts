@@ -31,8 +31,11 @@ function lastVisit(db: Db, repoId: string, except = ''): LastVisit | null {
     FROM visit v WHERE v.repoId = ? AND v.status = 'done' AND v."trigger" <> 'fix_check' AND v.id <> ? ORDER BY v.finishedAt DESC LIMIT 1`).get(repoId, except) as LastVisit | undefined) ?? null;
 }
 
+/** Whether a visitor may see this visit. Visits to held projects look as if they don't exist. */
+export const isShown = (db: Db, visitId: string) => db.prepare('SELECT 1 FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ? AND r.isHeld = 0').get(visitId) !== undefined;
+
 export const listRepos = (db: Db): RepoCard[] =>
-  (db.prepare('SELECT * FROM repo WHERE isPublic = 1 ORDER BY isFeatured DESC, rowid').all() as Row[]).map((r) => RepoCard.parse({
+  (db.prepare('SELECT * FROM repo WHERE isPublic = 1 AND isHeld = 0 ORDER BY isFeatured DESC, rowid').all() as Row[]).map((r) => RepoCard.parse({
     ...r, isSample: !!r.isSample, isFeatured: !!r.isFeatured, isReady: !!r.checkpointId, lastVisit: lastVisit(db, r.id),
   }));
 
@@ -59,7 +62,7 @@ export const findingsOf = (db: Db, visitId: string) => db.prepare(`
   SELECT vf.*, f.id, f.kind, f.state, f.firstSeenAt, f.lastSeenAt FROM visit_finding vf JOIN finding f ON f.id = vf.findingId WHERE vf.visitId = ? ORDER BY vf.place`).all(visitId) as SeenFinding[];
 
 export function getVisit(db: Db, id: string): VisitDetail | null {
-  const v = db.prepare(`SELECT v.*, r.slug, r.name, r.language, r.isSample, r.githubUrl FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ?`).get(id) as Row | undefined;
+  const v = db.prepare(`SELECT v.*, r.slug, r.name, r.language, r.isSample, r.githubUrl FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ? AND r.isHeld = 0`).get(id) as Row | undefined;
   if (!v) return null;
   const runs = db.prepare(`SELECT * FROM ghost_run WHERE visitId = ? ORDER BY CASE ghost WHEN 'past' THEN 0 WHEN 'present' THEN 1 ELSE 2 END`).all(id) as Row[];
   const findings = findingsOf(db, id);
@@ -100,7 +103,7 @@ type Refusal = ApiError['error'] & { status: number };
 /** A visitor's visit: joins the line, or gives back the one they already have, or says why not. */
 export function requestVisit(db: Db, repoSlug: string, address: string): { visitId: string; position: number } | Refusal {
   return db.transaction((): { visitId: string; position: number } | Refusal => {
-    const repo = db.prepare('SELECT id, checkpointId, presentCommit FROM repo WHERE slug = ? AND isPublic = 1').get(repoSlug) as Row | undefined;
+    const repo = db.prepare('SELECT id, checkpointId, presentCommit FROM repo WHERE slug = ? AND isPublic = 1 AND isHeld = 0').get(repoSlug) as Row | undefined;
     if (!repo) return { status: 404, code: 'repo_not_found', message: "We don't have that project.", action: 'Choose one from the list.' };
     if (!repo.checkpointId) return { status: 409, code: 'not_prepared', message: "This project isn't ready yet.", action: 'Choose another project.' };
 

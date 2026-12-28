@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'Ledger: Yet to Come' };
 const recent = (nightOf: string) => Date.now() - Date.parse(nightOf) < 48 * 3_600_000;
 
 export default function LedgerPage() {
-  const { repos, openSource, nights, nextCursor } = getLedger(siteDb()), [latest, ...earlier] = nights;
+  const { repos, openSource, held, nights, nextCursor } = getLedger(siteDb()), [latest, ...earlier] = nights;
   const failing = openSource.filter((r) => r.findings.length).length;
   return (
     <div className="ytc-root ytc-page ledger" data-theme="morning">
@@ -27,7 +27,8 @@ export default function LedgerPage() {
         {openSource.length > 0 && <section className="ytc-stack">
           <h2 className="ytc-heading">Open-source projects we checked</h2>
           <p className="ytc-measure">
-            We chose these ourselves. They aren&apos;t partners or users of Yet to Come. We checked {openSource.length}, and {failing === openSource.length ? 'each' : failing} {failing === 1 || failing === openSource.length ? 'has' : 'have'} a test that passes today and fails with the later date.
+            We chose these ourselves. They aren&apos;t partners or users of Yet to Come. We checked {openSource.length + held}, and {failing} of the {openSource.length} shown here {failing === 1 ? 'has' : 'have'} tests that pass today and fail with the later date.
+            {held > 0 && ` We don't name the other ${held === 1 ? 'one' : held} yet, because ${held === 1 ? 'its' : 'their'} maintainers haven't been told what we saw.`}{' '}
             We report what we saw and don&apos;t write fixes for them.
           </p>
           <LedgerProjects repos={openSource} />

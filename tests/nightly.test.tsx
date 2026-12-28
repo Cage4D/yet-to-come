@@ -4,11 +4,14 @@ import { join } from 'node:path';
 import { renderToStaticMarkup as html } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GET } from '@/app/api/ledger/route';
+import { GET as eventsRoute } from '@/app/api/visits/[id]/events/route';
+import { GET as visitRoute } from '@/app/api/visits/[id]/route';
 import LedgerPage from '@/app/ledger/page';
 import { type Db, openDb } from '@/db';
 import { getLedger } from '@/db/ledger';
 import { migrate } from '@/db/migrations';
 import { seedRepos } from '@/db/seed-repos';
+import { getVisit, listRepos } from '@/db/visits';
 import type { GitHub } from '@/fix/github';
 import { visitWords } from '@/shared/words';
 import { newestCommit, nightly, note } from '@/worker/nightly';
@@ -98,19 +101,28 @@ describe('a night', () => {
 
 describe('the ledger', () => {
   it('is empty before the first night, and never makes one up', () => {
-    expect(getLedger(db)).toEqual({ repos: [], openSource: [], nights: [], nextCursor: null });
+    expect(getLedger(db)).toEqual({ repos: [], openSource: [], held: 0, nights: [], nextCursor: null });
     expect(html(<LedgerPage />)).toContain('The first night&#x27;s visit hasn&#x27;t happened yet.');
   });
   it("keeps other people's projects apart, with the commit and no fix, and says we chose them", async () => {
     await go([breaks('one'), safe]);
-    await runVisit(db, machines([breaks('late cookie')]), createVisit(db, 'held-project', 'nightly'));
+    await runVisit(db, machines([breaks('late cookie')]), createVisit(db, 'tough-cookie', 'nightly'));
     const { repos, openSource } = getLedger(db);
     expect(repos.map((r) => r.slug)).toEqual(['humbug-coupons', 'keel']);
-    expect(openSource).toMatchObject([{ slug: 'held-project', leftOut: 'We ran only test/one.test.mjs, not the whole suite.', visit: { commit: A, broken: 1 }, findings: [{ fix: null }] }]);
+    expect(openSource).toMatchObject([{ slug: 'tough-cookie', leftOut: null, visit: { commit: A, broken: 1 }, findings: [{ fix: null }] }]);
     const page = html(<LedgerPage />).replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'");
-    expect(page).toContain("We chose these ourselves. They aren't partners or users of Yet to Come. We checked 1, and each has a test");
-    expect(page).toContain('We ran only test/one.test.mjs, not the whole suite.');
+    expect(page).toContain("We chose these ourselves. They aren't partners or users of Yet to Come. We checked 1, and 1 of the 1 shown here has tests");
     expect(page).toContain('Sample'); expect(page).not.toMatch(/broken/i);
+  });
+  it('leaves a held project out of everything a visitor can open, and says how many', async () => {
+    const hidden = createVisit(db, 'held-project', 'nightly');
+    await runVisit(db, machines([breaks('late cookie')]), hidden); await runVisit(db, machines([safe]), createVisit(db, 'tough-cookie', 'nightly'));
+    note(db, '2026-11-01', 'held-project', 'look', 'No new commits.');
+    const params = Promise.resolve({ id: hidden }), request = new Request('http://x');
+    expect([(await visitRoute(request, { params })).status, (await eventsRoute(request, { params })).status, getVisit(db, hidden)]).toEqual([404, 404, null]);
+    expect(JSON.stringify([getLedger(db), listRepos(db)])).not.toMatch(/held-project/i);
+    const page = html(<LedgerPage />);
+    expect(page).not.toMatch(/held-project/i); expect(page).toContain('We checked 2, and 0 of the 1 shown here'); expect(page).toContain('name the other one yet');
   });
   it('gives seven nights at a time', async () => {
     for (let d = 1; d <= 9; d++) note(db, `2026-11-0${d}`, 'keel', 'look', 'No new commits.');

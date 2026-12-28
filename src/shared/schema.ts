@@ -144,7 +144,7 @@ export const LedgerRepo = z.object({
   visit: z.object({ id: z.string(), commit: z.string(), finishedAt: Time, verdict: Verdict, futureDate: Day, passedToday: Count, failedToday: Count, filesNotRun: Count, broken: Count }),
   findings: z.array(z.object({ finding: SeenFinding, fix: Fix.nullable() })),
 });
-export const Ledger = z.object({ repos: z.array(LedgerRepo), openSource: z.array(LedgerRepo), nights: z.array(LedgerNight), nextCursor: z.string().nullable() });
+export const Ledger = z.object({ repos: z.array(LedgerRepo), openSource: z.array(LedgerRepo), held: Count, nights: z.array(LedgerNight), nextCursor: z.string().nullable() });
 
 export const CreateVisitRequest = z.strictObject({ repoSlug: z.string().min(1).max(80) });
 export const CreateVisitResponse = z.object({ visitId: z.string(), position: Count });

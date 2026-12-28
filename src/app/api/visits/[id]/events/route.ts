@@ -1,5 +1,5 @@
 import { siteDb } from '@/db/site';
-import { eventsAfter } from '@/db/visits';
+import { eventsAfter, isShown } from '@/db/visits';
 import { answer, visitNotFound } from '../../../reply';
 
 export const dynamic = 'force-dynamic';
@@ -8,7 +8,7 @@ const LOOK_MS = 120, COMMENT_MS = 15_000;
 /** Every event so far, then new ones as the worker saves them. Ends with the visit. */
 export const GET = (request: Request, { params }: { params: Promise<{ id: string }> }) => answer(async () => {
   const { id } = await params, db = siteDb();
-  if (!db.prepare('SELECT 1 FROM visit WHERE id = ?').get(id)) return visitNotFound();
+  if (!isShown(db, id)) return visitNotFound();
   let seq = Math.max(0, Number.parseInt(request.headers.get('last-event-id') ?? '0', 10) || 0);
   const ended = db.prepare(`SELECT 1 FROM visit WHERE id = ? AND status IN ('done', 'failed')`);
   const text = new TextEncoder();

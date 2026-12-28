@@ -8,7 +8,7 @@ type Counts = { passed: number; failed: number };
 type Props = {
   ghost: Ghost;
   date: string;
-  status: 'waiting' | 'active' | 'passed' | 'failed';
+  status: 'waiting' | 'active' | 'passed' | 'failed' | 'stopped' | 'skipped';
   counts: Counts | null;
   lines: LogLine[];
 };
@@ -19,6 +19,8 @@ const runs = (ghost: Ghost, date: string) =>
 
 function result(status: Props['status'], counts: Counts | null): string {
   if (status === 'waiting') return 'Waiting';
+  if (status === 'stopped') return 'Stopped';
+  if (status === 'skipped') return "Didn't run";
   if (status === 'active' || !counts) return 'Running';
   return status === 'failed' ? `${counts.failed} fail` : `${counts.passed} pass`;
 }
@@ -26,7 +28,7 @@ function result(status: Props['status'], counts: Counts | null): string {
 export function GhostPanel({ ghost, date, status, counts, lines }: Props) {
   const [choice, setChoice] = useState<{ status: string; open: boolean } | null>(null); // a new status forgets the reader's choice
   const id = useId();
-  const canOpen = status !== 'waiting' && lines.length > 0;
+  const canOpen = status !== 'waiting' && status !== 'skipped' && lines.length > 0;
   const open = canOpen && (choice?.status === status ? choice.open : status === 'active' || status === 'failed');
   return (
     <div className="ytc-ghost" data-status={status}>

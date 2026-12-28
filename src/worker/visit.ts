@@ -1,10 +1,10 @@
-import { randomBytes } from 'node:crypto';
 import type { Db } from '@/db';
+import { addEvent, insertVisit, newId } from '@/db/visits';
 import { type RunnerMessage, RunnerMessage as Message, type VisitOrder } from '@/shared/runner';
-import { type LogLine, VisitEvent } from '@/shared/schema';
-import { GHOST_PREFIX, type Sprites } from './sprites';
+import type { LogLine, VisitErrorCode, VisitEvent } from '@/shared/schema';
+import { GHOST_PREFIX, type Machines } from './sprites';
 
-export const newId = () => randomBytes(6).toString('hex');
+export { addEvent };
 const now = () => new Date().toISOString();
 type Trigger = 'judge' | 'nightly' | 'fix_check';
 type RepoRow = { id: string; slug: string; runner: VisitOrder['runner']; checkpointId: string | null; presentCommit: string | null };
@@ -13,33 +13,31 @@ export function createVisit(db: Db, slug: string, trigger: Trigger): string {
   const repo = db.prepare('SELECT id, checkpointId, presentCommit FROM repo WHERE slug = ?').get(slug) as RepoRow | undefined;
   if (!repo) throw new Error(`There is no project called ${slug}`);
   if (!repo.checkpointId) throw new Error(`${slug} isn't ready. Run "pnpm ytc prepare ${slug}" first.`);
-  const id = newId();
-  db.prepare(`INSERT INTO visit (id, repoId, "trigger", status, futureDate, "commit", createdAt) VALUES (?, ?, ?, 'queued', ?, ?, ?)`)
-    .run(id, repo.id, trigger, process.env.FUTURE_DATE ?? '2027-12-25', repo.presentCommit, now());
-  return id;
+  return insertVisit(db, { id: repo.id, presentCommit: repo.presentCommit! }, trigger);
+}
+
+/** Ends a visit that hasn't ended. */
+export function failVisit(db: Db, id: string, code: VisitErrorCode): VisitEvent | null {
+  return db.transaction(() => {
+    const { changes } = db.prepare(`UPDATE visit SET status = 'failed', errorCode = ?, finishedAt = ? WHERE id = ? AND status NOT IN ('done', 'failed')`).run(code, now(), id);
+    return changes ? addEvent(db, id, 'failed', { code }) : null;
+  })();
 }
 
 /** Turns what the Ghost says into saved rows and events. Kept apart from the Sprite so it can be tested alone. */
 export function recorder(db: Db, visitId: string, onEvent: (event: VisitEvent) => void = () => {}) {
   const visit = db.prepare('SELECT repoId, "trigger" FROM visit WHERE id = ?').get(visitId) as { repoId: string; trigger: Trigger };
-  let seq = (db.prepare('SELECT max(seq) FROM visit_event WHERE visitId = ?').pluck().get(visitId) as number | null) ?? 0;
   const logs: Record<string, LogLine[]> = {};
   const found: string[] = [];
   let over = false;
 
-  const event = (type: VisitEvent['type'], payload: unknown) => {
-    const made = VisitEvent.parse({ seq: ++seq, type, payload });
-    db.prepare('INSERT INTO visit_event VALUES (?, ?, ?, ?)').run(visitId, made.seq, made.type, JSON.stringify(made.payload));
-    onEvent(made);
-  };
+  const event = (type: VisitEvent['type'], payload: unknown) => onEvent(addEvent(db, visitId, type, payload));
   const status = (value: string) => db.prepare('UPDATE visit SET status = ? WHERE id = ?').run(value, visitId);
-  const fail = (code: string) => {
+  const fail = (code: VisitErrorCode) => {
     if (over) return;
     over = true;
-    db.transaction(() => {
-      db.prepare(`UPDATE visit SET status = 'failed', errorCode = ?, finishedAt = ? WHERE id = ?`).run(code, now(), visitId);
-      event('failed', { code });
-    })();
+    const made = failVisit(db, visitId, code);
+    if (made) onEvent(made);
   };
 
   const handle = (m: RunnerMessage) => {
@@ -66,6 +64,8 @@ export function recorder(db: Db, visitId: string, onEvent: (event: VisitEvent) =
           ON CONFLICT (repoId, kind, "key") DO UPDATE SET title = excluded.title, breaksOn = excluded.breaksOn, file = excluded.file, line = excluded.line,
             code = excluded.code, lineRule = excluded.lineRule, message = excluded.message, state = 'open', lastSeenAt = excluded.lastSeenAt
           RETURNING id`).pluck().get(row) as string);
+        db.prepare(`INSERT INTO visit_finding VALUES (@visitId, @findingId, @place, @title, @message, @breaksOn, @file, @line, @code, @lineRule)`)
+          .run({ ...m, visitId, findingId: found.at(-1), place: found.length - 1 });
         break;
       }
       case 'verdict':
@@ -99,25 +99,25 @@ export function recorder(db: Db, visitId: string, onEvent: (event: VisitEvent) =
 }
 
 /** One visit on one Ghost, which is deleted whatever happens. Returns the reason if it failed. */
-export async function runVisit(db: Db, sprites: Sprites, visitId: string, onEvent?: (event: VisitEvent) => void): Promise<string | null> {
+export async function runVisit(db: Db, sprites: Machines, visitId: string, onEvent?: (event: VisitEvent) => void): Promise<string | null> {
   const { futureDate, ...repo } = db.prepare(`
     SELECT r.id, r.slug, r.runner, r.checkpointId, v.futureDate FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ?`).get(visitId) as RepoRow & { futureDate: string };
   const save = recorder(db, visitId, onEvent);
   const ghost = GHOST_PREFIX + visitId;
-  let reason: string | null = null;
+  let reason: string | null = null, copied = false;
   db.prepare(`UPDATE visit SET status = 'forking', startedAt = ? WHERE id = ?`).run(now(), visitId);
   try {
     if ((await sprites.ghosts()).length) throw new Error('Another Ghost exists. There is never more than one.');
     const started = Date.now();
     await sprites.fork(repo.checkpointId!, ghost);
+    copied = true;
     save.event('forked', { ms: Date.now() - started });
     const order: VisitOrder = { runner: repo.runner, futureDate, past: '/work/past', present: '/work/present' };
     await sprites.run(ghost, ['node', '/opt/ytc/run-visit.mjs', JSON.stringify(order)], { ms: 360_000, onLine: (l) => { reason = save.line(l) ?? reason; } });
     if (!save.over) reason = 'The Ghost stopped without a verdict';
   } catch (error) {
     reason = (error as Error).message;
-    const { status } = db.prepare('SELECT status FROM visit WHERE id = ?').get(visitId) as { status: string };
-    save.fail(status === 'forking' ? 'fork_failed' : /stopped after/.test(reason) ? 'timed_out' : 'failed');
+    save.fail(/\b402\b|credit|spend/i.test(reason) ? 'unavailable' : !copied ? 'fork_failed' : /stopped after/.test(reason) ? 'timed_out' : 'failed');
   } finally {
     save.fail('failed'); // does nothing if the visit already ended
     await sprites.remove(ghost);

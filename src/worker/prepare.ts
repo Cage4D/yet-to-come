@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Db } from '@/db';
 import { type Sprites, TEMPLATE } from './sprites';
 
-const Prepared = z.object({ presentCommit: z.string().regex(/^[\da-f]{40}$/), pastRef: z.string().min(1), pastRule: z.enum(['tag', 'commit_30d', 'first_commit']) });
+export const Prepared = z.object({ presentCommit: z.string().regex(/^[\da-f]{40}$/), pastRef: z.string().min(1), pastRule: z.enum(['tag', 'commit_30d', 'first_commit']) });
 
 /** One file with no imports, ready to run with node on a Sprite. */
 export async function bundle(entry: string): Promise<string> {

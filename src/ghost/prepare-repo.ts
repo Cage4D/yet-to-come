@@ -3,19 +3,19 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pickPast } from '../core/past';
 
-/** Runs on Template, never on Home: clones a project twice and installs it from its own lockfile. */
-const { githubUrl, language } = JSON.parse(process.argv[2]!) as { githubUrl: string; language: 'node' | 'python' };
+/** Runs on Template, or in local mode for our own sample. Never on Home. Clones a project twice and installs it from its own lockfile. */
+const { githubUrl, language, work = '/work' } = JSON.parse(process.argv[2]!) as { githubUrl: string; language: 'node' | 'python'; work?: string };
 const run = (cwd: string, cmd: string, ...args: string[]) =>
   execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, CI: '1', GIT_TERMINAL_PROMPT: '0' } }).trim();
-const present = '/work/present', past = '/work/past';
+const present = join(work, 'present'), past = join(work, 'past');
 
-run('/work', 'git', 'clone', '--quiet', githubUrl, present);
+run(work, 'git', 'clone', '--quiet', githubUrl, present);
 const chosen = pickPast({
   tags: run(present, 'git', 'tag', '--list').split('\n'),
   monthOld: run(present, 'git', 'rev-list', '-1', '--before=30.days.ago', 'HEAD'),
   first: run(present, 'git', 'rev-list', '--max-parents=0', 'HEAD').split('\n').at(-1)!,
 });
-run('/work', 'git', 'clone', '--quiet', present, past);
+run(work, 'git', 'clone', '--quiet', present, past);
 run(past, 'git', 'checkout', '--quiet', chosen.ref);
 
 for (const root of [present, past]) {

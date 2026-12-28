@@ -1,4 +1,5 @@
-import { migrate, openDb } from './index';
+import { openDb } from './index';
+import { migrate } from './migrations';
 import { seedRepos } from './seed-repos';
 
 const db = openDb();

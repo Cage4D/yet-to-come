@@ -1,16 +1,14 @@
-import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { openDb } from '@/db';
+import { type Db, openDb } from '@/db';
 import { formatDay } from '@/shared/dates';
 import type { VisitEvent } from '@/shared/schema';
+import { loadKey } from './key';
+import { withLock } from './lock';
 import { prepare } from './prepare';
+import { tidy } from './queue';
 import { Sprites } from './sprites';
 import { createVisit, runVisit } from './visit';
 
 /** Owner commands, run on Home: pnpm ytc prepare <slug>, visit <slug>, cleanup. */
-const keyFile = join(homedir(), '.config/ytc/env');
-if (!process.env.SPRITES_TOKEN && existsSync(keyFile)) process.loadEnvFile(keyFile);
 const [command, slug] = process.argv.slice(2);
 const started = Date.now();
 const tell = (line: string) => console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)} s  ${line}`);
@@ -29,22 +27,32 @@ function show({ type, payload: p }: VisitEvent) {
   }
 }
 
+/** Waits for a visitor's visit to end rather than cutting in. */
+async function alone<T>(db: Db, job: () => Promise<T>): Promise<T> {
+  const done = await withLock(db, job, 120_000);
+  if (!done) throw new Error('Another job is still running');
+  return done.value;
+}
+
 async function main() {
-  const db = openDb(), sprites = new Sprites(process.env.SPRITES_TOKEN ?? '');
+  const db = openDb(), sprites = new Sprites(loadKey());
   if (command === 'prepare' && slug) {
-    const done = await prepare(db, sprites, slug, tell);
+    const done = await alone(db, () => prepare(db, sprites, slug, tell));
     tell(`Ready. Checkpoint ${done.checkpointId}, today's code ${done.presentCommit.slice(0, 7)}, last release ${done.pastRef} (${done.pastRule})`);
   } else if (command === 'visit' && slug) {
-    const id = createVisit(db, slug, 'nightly');
-    const reason = await runVisit(db, sprites, id, show);
+    const { id, reason } = await alone(db, async () => {
+      await tidy(db, sprites);
+      const id = createVisit(db, slug, 'nightly');
+      return { id, reason: await runVisit(db, sprites, id, show) };
+    });
     for (const f of db.prepare(`SELECT title, breaksOn, file, line, code, lineRule FROM finding WHERE state <> 'gone' AND kind = 'seen' AND repoId = (SELECT repoId FROM visit WHERE id = ?)`).all(id) as Record<string, string>[])
       tell(`${f.title}: breaks ${f.breaksOn ? `on ${formatDay(f.breaksOn)}` : 'by Christmas 2027'}, ${f.file}, line ${f.line} (${f.lineRule}): ${f.code}`);
     tell(`Visit ${id} finished. Ghosts left: ${(await sprites.ghosts()).length}`);
     if (reason) throw new Error(reason);
   } else if (command === 'cleanup') {
-    const left = await sprites.ghosts();
-    for (const ghost of left) await sprites.remove(ghost);
-    tell(`Deleted ${left.length} Ghosts`);
+    const left = (await sprites.ghosts()).length;
+    await alone(db, () => tidy(db, sprites));
+    tell(`Deleted ${left} Ghosts`);
   } else {
     console.error('Use: pnpm ytc prepare <slug> | visit <slug> | cleanup');
     process.exitCode = 1;

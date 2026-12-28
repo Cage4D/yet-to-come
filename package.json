@@ -9,9 +9,10 @@
   },
   "packageManager": "pnpm@12.3.4",
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/dev.mjs",
     "build": "next build",
     "start": "next start",
+    "worker": "tsx src/worker/main.ts",
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "migrate": "tsx src/db/migrate.ts",

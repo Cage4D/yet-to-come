@@ -6,6 +6,7 @@
 html, body { margin: 0; }
 body { background: var(--ground); color: var(--ink); font: 400 18px/1.5 var(--font-text); }
 a.ytc-name { color: inherit; text-decoration: none; display: inline-flex; align-items: center; min-height: var(--control-min); }
+a.ytc-button { display: inline-flex; align-items: center; text-decoration: none; }
 .ytc-nav .ytc-link { min-width: var(--control-min); justify-content: center; }
 .ytc-credit { color: inherit; }
 .ytc-name:focus-visible, .ytc-credit:focus-visible, .ytc-log:focus-visible, .ytc-code:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
@@ -19,6 +20,8 @@ a.ytc-name { color: inherit; text-decoration: none; display: inline-flex; align-
 .ytc-only-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ytc-page { padding: var(--space-4) clamp(20px, 3.6vw, var(--page-x)) var(--space-6); min-height: 100vh; }
 .ytc-page > main { padding-top: var(--space-7); }
+
+@media (max-width: 640px) { .ytc-header { gap: var(--space-2); } .ytc-header .ytc-name { white-space: nowrap; font-size: 21px; } .ytc-header .ytc-nav { gap: var(--space-2); font-size: 16px; } .ytc-header .ytc-link { white-space: nowrap; } }
 
 /* The stone's words, sized as the design system sizes its h3. */
 .ytc-grave { display: grid; gap: 28px; justify-items: center; }

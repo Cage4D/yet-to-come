@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { migrate, openDb, type Db } from '@/db';
+import { openDb, type Db } from '@/db';
+import { migrate } from '@/db/migrations';
 import { REPOS, seedRepos } from '@/db/seed-repos';
 
 let db: Db;

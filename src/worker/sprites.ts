@@ -16,7 +16,15 @@ function mustBeWorker(name: string) {
 
 export type RunOptions = { onLine?: (line: string) => void; ms: number };
 
-export class Sprites {
+/** What a visit needs from the place it runs. */
+export type Machines = {
+  ghosts(): Promise<string[]>;
+  fork(checkpointId: string, ghost: string): Promise<void>;
+  run(name: string, argv: string[], options: RunOptions): Promise<string>;
+  remove(ghost: string): Promise<void>;
+};
+
+export class Sprites implements Machines {
   readonly #token: string;
   readonly #client: SpritesClient;
   constructor(token: string) {

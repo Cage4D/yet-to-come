@@ -1,0 +1,15 @@
+/* The Visit page: mostly type, one column up to 860px, starting at the page margin. Night, then white once. */
+.visit { transition: background-color .8s, color .8s; }
+.visit > main { padding-top: var(--space-6); }
+.visit-ghosts, .visit-part > :not(.ytc-grave) { width: 100%; max-width: 860px; }
+.visit-ghosts { display: grid; gap: var(--space-4); min-height: calc(100vh - 220px); align-content: start; }
+.visit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); }
+.visit-clock { scroll-margin-top: var(--space-5); }
+.visit-part { padding: var(--space-6) 0; scroll-margin-top: 0; }
+.visit-part.is-screen { min-height: 100vh; display: grid; align-content: center; gap: var(--space-5); }
+.visit-part.is-new { animation: visit-appear .6s both; }
+@keyframes visit-appear { from { opacity: 0; } }
+.visit-names { list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere; color: var(--ink-quiet); }
+.visit > .ytc-footer { margin-top: var(--space-6); }
+@media (max-width: 640px) { .visit > main { padding-top: var(--space-5); } }
+@media (prefers-reduced-motion: reduce) { .visit { transition: none; } }

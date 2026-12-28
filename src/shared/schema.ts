@@ -144,6 +144,7 @@ export const ApiError = z.object({
 export type Ghost = z.infer<typeof Ghost>;
 export type Language = z.infer<typeof Language>;
 export type VisitStatus = z.infer<typeof VisitStatus>;
+export type VisitErrorCode = z.infer<typeof VisitErrorCode>;
 export type Verdict = z.infer<typeof Verdict>;
 export type LastVisit = z.infer<typeof LastVisit>;
 export type RepoCard = z.infer<typeof RepoCard>;

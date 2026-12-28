@@ -4,3 +4,6 @@
 #try { position: relative; padding: var(--space-7) var(--pad); }
 #try > p { max-width: var(--measure-art); margin-bottom: var(--space-5); }
 @media (max-width: 640px) { .name.ytc-nav { gap: var(--space-2); font-size: 16px; } }
+.try-outline div { height: 74px; border-bottom: 1px solid var(--rule); }
+.try-outline div:first-of-type { border-top: 1px solid var(--rule); }
+.try-parts [role='status']:empty { display: none; }

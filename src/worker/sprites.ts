@@ -43,12 +43,15 @@ export class Sprites implements Machines {
   async run(name: string, argv: string[], { onLine, ms }: RunOptions): Promise<string> {
     const child = this.#sprite(name).spawn(argv[0]!, argv.slice(1));
     const out: string[] = [], err: string[] = [];
+    let broken!: (error: unknown) => void;
+    const failed = new Promise<never>((_, reject) => { broken = reject; child.on('error', reject); });
+    failed.catch(() => {}); // it may fail after the race below is over
     const read = (stream: NodeJS.ReadableStream, into: string[], tell?: (line: string) => void) =>
-      new Promise<void>((done) => createInterface({ input: stream }).on('line', (l) => { into.push(l); if (into.length > 5000) into.shift(); tell?.(l); }).on('close', done));
+      new Promise<void>((done) => createInterface({ input: stream }).on('line', (l) => { into.push(l); if (into.length > 5000) into.shift(); try { tell?.(l); } catch (error) { broken(error); } }) // one bad line ends this visit, not the whole worker
+        .on('close', done));
     const streams = Promise.all([read(child.stdout, out, onLine), read(child.stderr, err)]);
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_, reject) => { timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`${name}: stopped after ${ms / 1000} seconds`)); }, ms); });
-    const failed = new Promise<never>((_, reject) => child.on('error', reject));
     try {
       const code = await Promise.race([child.wait(), late, failed]);
       await Promise.race([streams, wait(2000)]);

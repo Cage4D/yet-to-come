@@ -146,7 +146,7 @@ export async function openFix({ db, github, slug, tell }: { db: Db; github: GitH
     for (const o of others) if (mended.present.has(o.key) && mended.future.has(o.key)) {
       db.prepare(`INSERT INTO fix (id, findingId, status, attempts, summary, diff, proofVisitId, pullRequestUrl, writtenBy, openedBy, createdAt) SELECT ?, ?, status, attempts, summary, diff, proofVisitId, pullRequestUrl, writtenBy, openedBy, createdAt FROM fix WHERE id = ?`).run(newId(), o.id, f.id);
     }
-  })();
+  }).immediate();
   tell(`Opened ${url}`);
   return url;
 }

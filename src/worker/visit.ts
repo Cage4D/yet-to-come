@@ -21,7 +21,7 @@ export function failVisit(db: Db, id: string, code: VisitErrorCode): VisitEvent 
   return db.transaction(() => {
     const { changes } = db.prepare(`UPDATE visit SET status = 'failed', errorCode = ?, finishedAt = ? WHERE id = ? AND status NOT IN ('done', 'failed')`).run(code, now(), id);
     return changes ? addEvent(db, id, 'failed', { code }) : null;
-  })();
+  }).immediate();
 }
 
 /** Turns what the Ghost says into saved rows and events. Kept apart from the Sprite so it can be tested alone. */
@@ -92,7 +92,7 @@ export function recorder(db: Db, visitId: string, onEvent: (event: VisitEvent) =
       try { json = JSON.parse(raw); } catch { return null; }
       const m = Message.safeParse(json);
       if (!m.success) return null;
-      db.transaction(() => handle(m.data))();
+      db.transaction(() => handle(m.data)).immediate(); // the site writes too, so take the turn before reading
       return m.data.type === 'failed' ? m.data.reason : null;
     },
   };

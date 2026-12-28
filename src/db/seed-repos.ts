@@ -41,6 +41,6 @@ export function seedRepos(db: Db): number {
     for (const { repo, setup, ...row } of REPOS) put.run({ ...row, githubUrl: `https://github.com/Cage4D/${repo}`, setup: json(setup), isOpenSource: 0, isHeld: 0 });
     for (const { repo, setup, isHeld = 0, ...row } of OPEN_SOURCE)
       put.run({ ...row, githubUrl: `https://github.com/${repo}`, setup: json(setup), isOpenSource: 1, isHeld, language: 'node', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 0 });
-  })();
+  }).immediate();
   return REPOS.length + OPEN_SOURCE.length;
 }

@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ import { VisitDetail, type VisitEvent } from '@/shared/schema';
 import { withLock } from '@/worker/lock';
 import { heartbeat, step } from '@/worker/queue';
 import type { Machines } from '@/worker/sprites';
+import { recorder } from '@/worker/visit';
 
 let db: Db, folder: string;
 const kept = globalThis as { ytcDb?: Db };
@@ -50,6 +52,19 @@ const id = (r: ReturnType<typeof ask>) => { if (!('visitId' in r)) throw new Err
 const post = (body: unknown, headers: Record<string, string> = {}) => POST(new Request('http://x/api/visits', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers } }));
 const at = (visitId: string) => ({ params: Promise.resolve({ id: visitId }) });
 const queued = (visitId: string) => db.prepare("SELECT payload FROM visit_event WHERE visitId = ? AND type = 'queued' ORDER BY seq").pluck().all(visitId).map((p) => JSON.parse(p as string).position);
+
+describe('two processes, one database', () => {
+  it('never loses a line because the site wrote at the same moment', async () => {
+    const save = recorder(db, id(ask())), other = spawn('node_modules/.bin/tsx', ['tests/hammer.ts', join(folder, 'a.db')]);
+    const closed = new Promise((done) => other.on('close', done));
+    await new Promise((ready) => other.stdout.once('data', ready));
+    let lines = 0;
+    for (const end = Date.now() + 1000; Date.now() < end; lines++) { save.line(JSON.stringify({ type: 'log', ghost: 'past', line: `${lines}`, failed: false })); if (lines % 50 === 0) await new Promise((r) => setTimeout(r, 1)); }
+    await closed;
+    expect(lines).toBeGreaterThan(50);
+    expect(db.prepare("SELECT count(*) FROM visit_event WHERE type = 'log'").pluck().get()).toBe(lines);
+  }, 20_000);
+});
 
 describe('the queue', () => {
   it('takes visits in order, one at a time, and tells the others where they are', async () => {

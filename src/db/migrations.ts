@@ -11,7 +11,7 @@ export function migrate(db: Db, folder = join(process.cwd(), 'migrations')): str
     db.transaction(() => {
       db.exec(readFileSync(join(folder, name), 'utf8'));
       db.prepare('INSERT INTO migration VALUES (?, ?)').run(name, new Date().toISOString());
-    })();
+    }).immediate();
   }
   return pending;
 }

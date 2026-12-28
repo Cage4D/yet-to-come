@@ -1,0 +1,55 @@
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { openDb } from '@/db';
+import { formatDay } from '@/shared/dates';
+import type { VisitEvent } from '@/shared/schema';
+import { prepare } from './prepare';
+import { Sprites } from './sprites';
+import { createVisit, runVisit } from './visit';
+
+/** Owner commands, run on Home: pnpm ytc prepare <slug>, visit <slug>, cleanup. */
+const keyFile = join(homedir(), '.config/ytc/env');
+if (!process.env.SPRITES_TOKEN && existsSync(keyFile)) process.loadEnvFile(keyFile);
+const [command, slug] = process.argv.slice(2);
+const started = Date.now();
+const tell = (line: string) => console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)} s  ${line}`);
+const NAME = { past: 'Past', present: 'Present', future: 'Yet to Come' };
+
+function show({ type, payload: p }: VisitEvent) {
+  switch (type) {
+    case 'forked': return tell(`A fresh copy, in ${(p.ms / 1000).toFixed(1)} s`);
+    case 'ghost_started': return tell(`${NAME[p.ghost]}, on ${formatDay(p.clockDate)}`);
+    case 'log': return console.log(`          | ${p.line}`);
+    case 'ghost_finished': return tell(`${NAME[p.ghost]}: ${p.passed} pass, ${p.failed} fail`);
+    case 'difference': return tell(`Passed today, failed later: ${p.testId}: ${p.message}`);
+    case 'dating': return tell(`Tried ${formatDay(p.triedDate)}: ${p.passed ? 'passes' : 'fails'}`);
+    case 'verdict': return tell(`Verdict: ${p.verdict}`);
+    case 'failed': return tell(`Failed: ${p.code}`);
+  }
+}
+
+async function main() {
+  const db = openDb(), sprites = new Sprites(process.env.SPRITES_TOKEN ?? '');
+  if (command === 'prepare' && slug) {
+    const done = await prepare(db, sprites, slug, tell);
+    tell(`Ready. Checkpoint ${done.checkpointId}, today's code ${done.presentCommit.slice(0, 7)}, last release ${done.pastRef} (${done.pastRule})`);
+  } else if (command === 'visit' && slug) {
+    const id = createVisit(db, slug, 'nightly');
+    const reason = await runVisit(db, sprites, id, show);
+    for (const f of db.prepare(`SELECT title, breaksOn, file, line, code, lineRule FROM finding WHERE state <> 'gone' AND kind = 'seen' AND repoId = (SELECT repoId FROM visit WHERE id = ?)`).all(id) as Record<string, string>[])
+      tell(`${f.title}: breaks ${f.breaksOn ? `on ${formatDay(f.breaksOn)}` : 'by Christmas 2027'}, ${f.file}, line ${f.line} (${f.lineRule}): ${f.code}`);
+    tell(`Visit ${id} finished. Ghosts left: ${(await sprites.ghosts()).length}`);
+    if (reason) throw new Error(reason);
+  } else if (command === 'cleanup') {
+    const left = await sprites.ghosts();
+    for (const ghost of left) await sprites.remove(ghost);
+    tell(`Deleted ${left.length} Ghosts`);
+  } else {
+    console.error('Use: pnpm ytc prepare <slug> | visit <slug> | cleanup');
+    process.exitCode = 1;
+  }
+  db.close();
+}
+
+main().catch((error: Error) => { console.error(error.message); process.exitCode = 1; });

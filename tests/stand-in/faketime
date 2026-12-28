@@ -1,0 +1,5 @@
+#!/bin/sh
+# Tests only. Stands in for faketime on machines without it, by shifting Date in Node.
+export FAKE_NOW="$1"; shift
+export NODE_OPTIONS="--import $(dirname "$0")/date.mjs"
+exec "$@"

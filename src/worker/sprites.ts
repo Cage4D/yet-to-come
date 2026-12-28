@@ -1,0 +1,112 @@
+import { createInterface } from 'node:readline';
+import { SpritesClient } from '@fly/sprites';
+
+export const TEMPLATE = 'ytc-w-template';
+export const GHOST_PREFIX = 'ytc-w-ghost-';
+const API = 'https://api.sprites.dev';
+const BLOCKED = [{ domain: '*', action: 'deny' as const }];
+/** Only while a project is being installed. */
+const INSTALL = ['github.com', 'registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org'].map((domain) => ({ domain, action: 'allow' as const }));
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Everything here runs repo code, so it may only ever touch these machines. */
+function mustBeWorker(name: string) {
+  if (!name.startsWith('ytc-w-')) throw new Error(`Refusing to touch ${name}`);
+}
+
+export type RunOptions = { onLine?: (line: string) => void; ms: number };
+
+export class Sprites {
+  readonly #token: string;
+  readonly #client: SpritesClient;
+  constructor(token: string) {
+    if (!token) throw new Error('SPRITES_TOKEN is missing. It lives on ytc-home only.');
+    this.#token = token;
+    this.#client = new SpritesClient(token);
+  }
+
+  #sprite(name: string) {
+    mustBeWorker(name);
+    return this.#client.sprite(name);
+  }
+
+  /** Runs one command and returns its output. Throws if it fails or takes too long. */
+  async run(name: string, argv: string[], { onLine, ms }: RunOptions): Promise<string> {
+    const child = this.#sprite(name).spawn(argv[0]!, argv.slice(1));
+    const out: string[] = [], err: string[] = [];
+    const read = (stream: NodeJS.ReadableStream, into: string[], tell?: (line: string) => void) =>
+      new Promise<void>((done) => createInterface({ input: stream }).on('line', (l) => { into.push(l); if (into.length > 5000) into.shift(); tell?.(l); }).on('close', done));
+    const streams = Promise.all([read(child.stdout, out, onLine), read(child.stderr, err)]);
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => { timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`${name}: stopped after ${ms / 1000} seconds`)); }, ms); });
+    const failed = new Promise<never>((_, reject) => child.on('error', reject));
+    try {
+      const code = await Promise.race([child.wait(), late, failed]);
+      await Promise.race([streams, wait(2000)]);
+      if (code !== 0) throw new Error(`${name}: ${argv[0]} ended with ${code}. ${err.slice(-15).join('\n').slice(-1500)}`);
+      return out.join('\n');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async put(name: string, path: string, text: string) {
+    await this.#sprite(name).filesystem('/').writeFile(path, text, { mode: 0o644 });
+  }
+
+  /** The SDK has no fork, so this is a direct call. The reply is a stream that ends with a fork event. */
+  async fork(checkpointId: string, ghost: string): Promise<void> {
+    mustBeWorker(ghost);
+    let last = '';
+    for (let tries = 0; tries < 3; tries++) {
+      if (tries) await wait(1500 * tries);
+      const reply = await fetch(`${API}/v1/sprites/${TEMPLATE}/fork`, {
+        method: 'POST', signal: AbortSignal.timeout(60_000), body: JSON.stringify({ id: checkpointId, new_sprite_name: ghost }),
+        headers: { Authorization: `Bearer ${this.#token}`, 'Content-Type': 'application/json', 'Sprites-Api-Version': '2026-12-01' },
+      });
+      const text = (await reply.text()).replaceAll(this.#token, '<key>');
+      if (reply.ok) {
+        const events = text.split('\n').flatMap((l) => { try { return [JSON.parse(l) as { type?: string }]; } catch { return []; } });
+        if (events.at(-1)?.type === 'fork') return;
+      }
+      last = `${reply.status} ${text.trim().slice(-300)}`;
+      if (!reply.ok && reply.status !== 409 && reply.status !== 429 && reply.status < 500) break;
+      if (reply.ok || reply.status >= 500) await this.remove(ghost); // it may be half made
+    }
+    throw new Error(`Couldn't copy ${TEMPLATE}: ${last}`);
+  }
+
+  async ghosts(): Promise<string[]> {
+    return (await this.#client.listAllSprites(GHOST_PREFIX)).map((s) => s.name).filter((n) => n.startsWith(GHOST_PREFIX));
+  }
+
+  /** Deletes a Ghost and checks that it's gone. */
+  async remove(ghost: string): Promise<void> {
+    if (!ghost.startsWith(GHOST_PREFIX)) throw new Error(`Refusing to delete ${ghost}`);
+    let last: unknown;
+    for (let tries = 0; tries < 5; tries++) {
+      try { await this.#client.deleteSprite(ghost); } catch (error) { last = error; }
+      if (!(await this.ghosts()).includes(ghost)) return;
+      await wait(1000);
+    }
+    throw new Error(`${ghost} is still there. Run "pnpm ytc cleanup". ${last instanceof Error ? last.message : ''}`);
+  }
+
+  allowInstalls = () => this.#sprite(TEMPLATE).updateNetworkPolicy({ rules: INSTALL });
+  blockNetwork = () => this.#sprite(TEMPLATE).updateNetworkPolicy({ rules: BLOCKED });
+  checkpoints = () => this.#sprite(TEMPLATE).listCheckpoints();
+
+  async checkpoint(comment: string): Promise<string> {
+    const before = new Set((await this.checkpoints()).map((c) => c.id));
+    const stream = await this.#sprite(TEMPLATE).createCheckpoint(comment);
+    await stream.processAll((m) => { if (m.type === 'error') throw new Error(`Checkpoint failed: ${JSON.stringify(m)}`); });
+    const made = (await this.checkpoints()).find((c) => !before.has(c.id) && c.comment === comment);
+    if (!made) throw new Error('The checkpoint was not saved');
+    return made.id;
+  }
+
+  async restore(id: string): Promise<void> {
+    const stream = await this.#sprite(TEMPLATE).restoreCheckpoint(id);
+    await stream.processAll((m) => { if (m.type === 'error') throw new Error(`Restore failed: ${JSON.stringify(m)}`); });
+  }
+}

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="2" skipped="1" tests="6" time="0.037" timestamp="2026-12-28T11:58:04.283989+01:00" hostname="ghost"><testcase classname="" name="tests.test_load" file="tests/test_load.py" time="0.000"><error message="collection failure">tests/test_load.py:2: in &lt;module&gt;
+    if os.environ.get("ENDS"): raise RuntimeError("too late to load")
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   RuntimeError: too late to load</error></testcase><testcase classname="tests.test_offer.TestOffer" name="test_is_open" file="tests/test_offer.py" line="4" time="0.000"><failure message="assert False is True&#10; +  where False = is_open()">self = &lt;test_offer.TestOffer object at 0x7afa4bc90690&gt;
+
+    def test_is_open(self):
+&gt;       assert is_open() is True
+E       assert False is True
+E        +  where False = is_open()
+
+tests/test_offer.py:6: AssertionError</failure></testcase><testcase classname="tests.test_offer.TestOffer" name="test_checks" file="tests/test_offer.py" line="7" time="0.000"><failure message="ValueError: offer &lt;closed&gt; &amp; gone">self = &lt;test_offer.TestOffer object at 0x7afa4bc90050&gt;
+
+    def test_checks(self):
+&gt;       assert check()
+               ^^^^^^^
+
+tests/test_offer.py:9: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    def check():
+        if not is_open():
+&gt;           raise ValueError("offer &lt;closed&gt; &amp; gone")
+E           ValueError: offer &lt;closed&gt; &amp; gone
+
+src/offer.py:11: ValueError</failure></testcase><testcase classname="tests.test_offer" name="test_skipped" file="tests/test_offer.py" line="10" time="0.000"><skipped type="pytest.skip" message="not now">/work/present/tests/test_offer.py:11: not now</skipped></testcase><testcase classname="tests.test_offer" name="test_adds[1]" file="tests/test_offer.py" line="14" time="0.000" /><testcase classname="tests.test_offer" name="test_adds[2]" file="tests/test_offer.py" line="14" time="0.000" /></testsuite></testsuites>

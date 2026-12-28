@@ -10,10 +10,12 @@ export const REPOS: Own[] = [
   { slug: 'countersign', name: 'Countersign', repo: 'countersign', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 1, nightly: 1 },
   { slug: 'rowproof', name: 'Rowproof', repo: 'Rowproof', language: 'python', runner: 'pytest', isSample: 0, isFeatured: 0, isPublic: 1, nightly: 1 },
   { slug: 'paper-trail', name: 'Paper Trail', repo: 'paper-trail', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1 },
-  { slug: 'keel', name: 'Keel', repo: 'Keel', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1 },
+  { slug: 'keel', name: 'Keel', repo: 'Keel', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1,
+    setup: { noScripts: true } }, // Prisma's own script downloads from a site the install rules block
   { slug: 'proofmark', name: 'Proofmark', repo: 'Proofmark', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1,
     setup: { folders: ['apps/api', 'apps/web', 'packages/guard'] } },
-  { slug: 'transaction-queue', name: 'transaction-queue', repo: 'transaction-queue', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 1 },
+  // 51 of its 57 tests need PostgreSQL, so a visit says too little to run every night.
+  { slug: 'transaction-queue', name: 'transaction-queue', repo: 'transaction-queue', language: 'node', runner: 'vitest', isSample: 0, isFeatured: 0, isPublic: 0, nightly: 0 },
 ];
 
 /** Other people's projects, chosen by us and pinned to one commit. Never open to visitors, never in the nightly run, never fixed. */

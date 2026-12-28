@@ -23,6 +23,7 @@ run(past, 'git', 'checkout', '--quiet', chosen.ref);
 for (const root of [present, past]) {
   const has = (file: string) => existsSync(join(root, file));
   if (language === 'python') throw new Error('Python projects are not set up yet');
+  if (root === past && !has('package.json')) continue; // so early that there was nothing to install or test yet
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   if (has('package-lock.json')) run(root, 'npm', 'ci', '--no-audit', '--no-fund', ...quiet);
   else if (has('pnpm-lock.yaml')) run(root, 'npx', '--yes', pkg.packageManager?.split('+')[0] ?? 'pnpm', 'install', '--frozen-lockfile', ...quiet);

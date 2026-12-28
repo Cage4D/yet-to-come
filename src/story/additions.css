@@ -1,6 +1,8 @@
-/* The only two things added to the approved page: three links, and the live section. night.css stays as approved. */
+/* The only things added to the approved page: three links at the top, one beside "Scroll to begin", and the live section. night.css stays as approved. */
 .name.ytc-nav { left: auto; right: var(--pad); margin-top: -10px; font: 400 18px/1.5 var(--font-text); }
 .name.ytc-nav .ytc-link { min-width: var(--control-min); justify-content: center; }
+.begin { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; }
+.begin .cue { margin: 0; }
 #try { position: relative; padding: var(--space-7) var(--pad); scroll-margin-top: -1px; } /* one pixel past the night, so the hidden scene stops drawing */
 #try > p { max-width: var(--measure-art); margin-bottom: var(--space-5); }
 @media (max-width: 640px) { .name.ytc-nav { gap: var(--space-2); font-size: 16px; } }

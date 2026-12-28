@@ -21,7 +21,7 @@ export default function Home() {
             <a className="ytc-link" href="/ledger">Ledger</a>
             <a className="ytc-link" href={CODE_URL}>Code</a>
           </nav>
-          <section className="panel" id="start"><h1>See what will break next Christmas.</h1><p>Three ghosts run your tests: your last release, today&apos;s code, and today&apos;s code on 25 December 2027.</p><p className="cue">Scroll to begin</p></section>
+          <section className="panel" id="start"><h1>See what will break next Christmas.</h1><p>Three ghosts run your tests: your last release, today&apos;s code, and today&apos;s code on 25 December 2027.</p><div className="begin"><p className="cue">Scroll to begin</p><a className="ytc-link" href="#try">Try it live</a></div></section>
           <section className="panel hid" id="past"><h2>Past</h2><p className="big">Your last release, today.</p><p>All 3 tests pass.</p></section>
           <section className="panel hid" id="present"><h2>Present</h2><p className="big">Today&apos;s code, today.</p><p>All 6 tests pass.</p></section>
           <section className="panel hid" id="yet"><div className="date"><span id="d1">26 December</span><span id="d2">2026</span></div><div className="under"><p id="note" className="big">Line 3 stops working.</p><div id="say"><p className="big">Same test. Two dates.</p><p>“The coupon takes 25% off”</p><dl className="two"><dt>Today</dt><dd>passes</dd><dt className="bad">Next Christmas</dt><dd className="bad">fails: 20, not 15</dd></dl></div></div></section>

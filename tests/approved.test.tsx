@@ -18,7 +18,9 @@ describe('the approved home page', () => {
       .replace(/<link[^>]*>/g, '').replace(/&#x27;/g, "'").replace(/ class="([^"]*)" id="([^"]*)"/g, ' id="$2" class="$1"')
       .replace(/>\s*\n\s*</g, '><').trim();
     const ours = renderToStaticMarkup(<Home />)
-      .replace(/<nav class="name ytc-nav"[\s\S]*?<\/nav>/, '').replace(/<section id="try"[\s\S]*?<\/section>(?=<section id="works")/, '');
+      .replace(/<nav class="name ytc-nav"[\s\S]*?<\/nav>/, '')
+      .replace(/<div class="begin">(<p class="cue">.*?<\/p>)<a class="ytc-link" href="#try">Try it live<\/a><\/div>/, '$1') // Cage approved this link on 28 December 2026
+      .replace(/<section id="try"[\s\S]*?<\/section>(?=<section id="works")/, '');
     expect(tidy(ours)).toBe(tidy(page.match(/<body>([\s\S]*?)<script/)![1]!));
   });
 

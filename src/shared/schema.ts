@@ -134,7 +134,12 @@ export const LedgerEntry = z.object({
   pullRequestUrl: HttpsUrl.nullable(),
 });
 /** `tests` counts the ones that pass today, which are the ones we can compare. */
-export const LedgerNight = z.object({ nightOf: Day, checked: Count, tests: Count, found: Count, entries: z.array(LedgerEntry) });
+export const LedgerNight = z.object({
+  nightOf: Day, checked: Count, tests: Count, found: Count, entries: z.array(LedgerEntry),
+  status: z.enum(['finished', 'running', 'stopped', 'missed']),
+  planned: Count.nullable(), // how many projects the run set out to check. Null for nights before we kept this
+  lateStart: Time.nullable(), // when it really ran, if the scheduled run never started
+});
 export const LedgerRepo = z.object({
   slug: z.string(),
   name: z.string(),

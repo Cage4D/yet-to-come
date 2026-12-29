@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderToStaticMarkup as html } from 'react-dom/server';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '@/app/api/ledger/route';
 import { GET as eventsRoute } from '@/app/api/visits/[id]/events/route';
 import { GET as visitRoute } from '@/app/api/visits/[id]/route';
@@ -13,7 +13,7 @@ import { migrate } from '@/db/migrations';
 import { seedRepos } from '@/db/seed-repos';
 import { getVisit, listRepos } from '@/db/visits';
 import type { GitHub } from '@/fix/github';
-import { visitWords } from '@/shared/words';
+import { nightWords, visitWords } from '@/shared/words';
 import { newestCommit, nightly, note } from '@/worker/nightly';
 import { withLock } from '@/worker/lock';
 import type { Machines } from '@/worker/sprites';
@@ -28,7 +28,7 @@ beforeEach(() => {
   db.prepare('UPDATE repo SET nightly = (slug IN (\'humbug-coupons\', \'keel\')), githubUrl = CASE slug WHEN \'keel\' THEN \'https://github.com/Cage4D/Keel\' ELSE githubUrl END').run();
   db.prepare("UPDATE repo SET checkpointId = 'v1', presentCommit = ?").run(A);
 });
-afterEach(() => { db.close(); kept.ytcDb = undefined; rmSync(folder, { recursive: true, force: true }); });
+afterEach(() => { vi.useRealTimers(); db.close(); kept.ytcDb = undefined; rmSync(folder, { recursive: true, force: true }); });
 
 const run = (ghost: string, clockDate: string, passed: number, failed = 0) => [
   { type: 'ghost_started', ghost, clockDate }, { type: 'ghost_finished', ghost, clockDate, passed, failed, skipped: 0, durationMs: 5, tests: [] }];
@@ -126,7 +126,30 @@ describe('the ledger', () => {
     const page = html(<LedgerPage />);
     expect(page).not.toMatch(/held-project/i); expect(page).toContain('We checked 2, and 0 of the 1 shown here'); expect(page).toContain('name the other one yet');
   });
+  it('says plainly when a night was missed, ran late or stopped partway', () => {
+    const at = (time: string) => Date.parse(time), log = (day: string) => note(db, day, 'keel', 'look', 'No new commits.');
+    const run = (day: string, start: string, end: string | null, seen = end ?? start) =>
+      db.prepare('INSERT INTO night_run (nightOf, startedAt, seenAt, finishedAt, planned) VALUES (?, ?, ?, ?, 5)').run(day, start, seen, end);
+    const nights = (now: string) => getLedger(db, undefined, at(now)).nights;
+    log('2026-12-28');
+    expect(nights('2026-12-29T02:30:00Z').map((n) => n.nightOf)).toEqual(['2026-12-28']); // it may still start
+    expect(nights('2026-12-29T09:00:00Z')[0]).toMatchObject({ nightOf: '2026-12-29', status: 'missed', entries: [], checked: 0 });
+    expect(nightWords(nights('2026-12-29T09:00:00Z')[0]!)).toBe("The run due at 02:00 UTC didn't happen, so nothing was checked.");
+    log('2026-12-29'); run('2026-12-29', '2026-12-29T10:05:00.000Z', '2026-12-29T10:07:00.000Z');
+    expect(nightWords(nights('2026-12-29T11:00:00Z')[0]!)).toMatch(/^The run due at 02:00 UTC didn't happen\. This one started at 10:05 UTC instead\./);
+    log('2026-12-30'); run('2026-12-30', '2026-12-30T02:00:03.000Z', null, '2026-12-30T02:01:00.000Z');
+    expect(nights('2026-12-30T02:01:30Z')[0]).toMatchObject({ status: 'running', lateStart: null });
+    expect(nightWords(nights('2026-12-30T03:00:00Z')[0]!)).toMatch(/^The run stopped partway, before it had finished all 5 projects\./);
+    run('2026-12-31', '2026-12-31T02:00:03.000Z', '2026-12-31T02:02:00.000Z');
+    expect(nights('2027-01-02T09:00:00Z').map((n) => [n.nightOf, n.status])).toEqual([
+      ['2027-01-02', 'missed'], ['2027-01-01', 'missed'], ['2026-12-31', 'finished'], ['2026-12-30', 'stopped'], ['2026-12-29', 'finished'], ['2026-12-28', 'finished']]);
+  });
+  it('marks a run finished only when it reaches the end', async () => {
+    await go([safe, safe]);
+    expect(db.prepare('SELECT planned, finishedAt IS NOT NULL AS done FROM night_run').all()).toEqual([{ planned: 2, done: 1 }]);
+  });
   it('gives seven nights at a time', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-10T00:00:00Z'), toFake: ['Date'] }); // before the schedule began, so no night counts as missed
     for (let d = 1; d <= 9; d++) note(db, `2026-11-0${d}`, 'keel', 'look', 'No new commits.');
     const page = async (q = '') => (await (await GET(new Request(`http://x/api/ledger${q}`))).json()).data;
     const first = await page();

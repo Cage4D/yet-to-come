@@ -107,7 +107,15 @@ export async function nightly(o: Options): Promise<void> {
   const { db, machines, tell } = o, night = tonight();
   if (!o.github) note(db, night, null, 'look', "GitHub isn't connected, so no pull request can be opened.");
   const repos = db.prepare('SELECT id, slug, githubUrl, checkpointId, presentCommit FROM repo WHERE nightly = 1 AND isOpenSource = 0 ORDER BY isFeatured DESC, rowid').all() as Repo[];
-  for (const repo of repos) {
+  const at = () => new Date().toISOString(), began = at();
+  const run = db.prepare('INSERT INTO night_run (nightOf, startedAt, seenAt, planned) VALUES (?, ?, ?, ?)').run(night, began, began, repos.length).lastInsertRowid;
+  const beat = setInterval(() => db.prepare('UPDATE night_run SET seenAt = ? WHERE id = ?').run(at(), run), 5000);
+  try {
+    for (const repo of repos) await turn(repo);
+    db.prepare('UPDATE night_run SET seenAt = ?, finishedAt = ? WHERE id = ?').run(at(), at(), run);
+  } finally { clearInterval(beat); }
+
+  async function turn(repo: Repo) {
     const ran = await withLock(db, async () => {
       try {
         await tidy(db, machines);

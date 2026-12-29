@@ -4,7 +4,34 @@ import type { Db } from './index';
 import { findingsOf, openFix } from './visits';
 
 type Row = Record<string, any>;
+type Run = { nightOf: string; startedAt: string; seenAt: string; finishedAt: string | null; planned: number };
 const NIGHTS = 7;
+/** The schedule on Home: 02:00 UTC, first due on 29 December 2026. Fly starts a late run within the hour or not at all. */
+const FIRST_DUE = '2026-12-29', DAY = 86_400_000, GRACE = 75 * 60_000, ALIVE = 60_000;
+const dueAt = (nightOf: string) => Date.parse(`${nightOf}T02:00:00Z`);
+
+/** Nights that were due, and left no trace at all. Never before the first night on record. */
+function missedNights(logged: string[], now: number): string[] {
+  const first = logged.at(-1);
+  if (!first) return [];
+  const had = new Set(logged), missed: string[] = [];
+  for (let t = Date.parse(first > FIRST_DUE ? first : FIRST_DUE); t + 2 * 3_600_000 + GRACE < now; t += DAY) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    if (!had.has(day)) missed.push(day);
+  }
+  return missed;
+}
+
+/** How the night went, from the runs themselves. Nights before we kept them count as finished, as their logs show. */
+function outcome(db: Db, nightOf: string, logged: boolean, now: number): Pick<LedgerNight, 'status' | 'planned' | 'lateStart'> {
+  const runs = db.prepare('SELECT * FROM night_run WHERE nightOf = ? ORDER BY id').all(nightOf) as Run[], last = runs.at(-1);
+  if (!last) return { status: logged ? 'finished' : 'missed', planned: null, lateStart: null };
+  const due = dueAt(nightOf), onTime = runs.some((r) => { const t = Date.parse(r.startedAt); return t >= due && t <= due + GRACE; });
+  return {
+    status: last.finishedAt ? 'finished' : now - Date.parse(last.seenAt) < ALIVE ? 'running' : 'stopped', planned: last.planned,
+    lateStart: nightOf >= FIRST_DUE && !onTime && now > due + GRACE ? last.startedAt : null,
+  };
+}
 
 /** Projects as their latest finished visit left them. One with no finished visit isn't listed. */
 function projects(db: Db, openSource: boolean): LedgerRepo[] {
@@ -28,7 +55,7 @@ function projects(db: Db, openSource: boolean): LedgerRepo[] {
 const heldBack = (db: Db) => db.prepare(`SELECT count(*) FROM repo r WHERE isHeld = 1 AND isOpenSource = 1 AND EXISTS (SELECT 1 FROM visit WHERE repoId = r.id AND status = 'done')`).pluck().get() as number;
 
 /** Straight from the agent's log. If a night ran twice, each project shows its latest run, and every pull request stays. */
-function night(db: Db, nightOf: string): LedgerNight {
+function night(db: Db, nightOf: string, now: number): LedgerNight {
   const rows = db.prepare(`
     SELECT l.*, r.slug, r.name, r.isSample, (SELECT passed FROM ghost_run WHERE visitId = l.visitId AND ghost = 'present') AS passed
     FROM agent_log l LEFT JOIN repo r ON r.id = l.repoId WHERE l.nightOf = ? AND coalesce(r.isHeld, 0) = 0 ORDER BY l.rowid`).all(nightOf) as Row[];
@@ -47,14 +74,15 @@ function night(db: Db, nightOf: string): LedgerNight {
       visitId: visit?.visitId ?? null, pullRequestUrl: lines.findLast((l) => l.url)?.url ?? null,
     };
   });
-  return { nightOf, checked, tests, found, entries };
+  return { nightOf, checked, tests, found, entries, ...outcome(db, nightOf, rows.length > 0, now) };
 }
 
 /** `cursor` is the oldest night the reader already has. */
-export function getLedger(db: Db, cursor?: string): Ledger {
-  const days = db.prepare('SELECT DISTINCT nightOf FROM agent_log WHERE nightOf < ? ORDER BY nightOf DESC LIMIT ?').pluck().all(cursor ?? '9999-12-31', NIGHTS + 1) as string[];
+export function getLedger(db: Db, cursor?: string, now = Date.now()): Ledger {
+  const logged = db.prepare('SELECT nightOf FROM agent_log UNION SELECT nightOf FROM night_run ORDER BY nightOf DESC').pluck().all() as string[];
+  const days = [...logged, ...missedNights(logged, now)].filter((d) => d < (cursor ?? '9999-12-31')).sort().reverse();
   const shown = days.slice(0, NIGHTS);
   return Ledger.parse({
-    repos: projects(db, false), openSource: projects(db, true), held: heldBack(db), nights: shown.map((d) => night(db, d)), nextCursor: days.length > NIGHTS ? shown.at(-1) : null,
+    repos: projects(db, false), openSource: projects(db, true), held: heldBack(db), nights: shown.map((d) => night(db, d, now)), nextCursor: days.length > NIGHTS ? shown.at(-1) : null,
   });
 }

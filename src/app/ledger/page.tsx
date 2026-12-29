@@ -12,14 +12,15 @@ export const metadata: Metadata = { title: 'Ledger: Yet to Come' };
 const recent = (nightOf: string) => Date.now() - Date.parse(nightOf) < 48 * 3_600_000;
 
 export default function LedgerPage() {
-  const { repos, openSource, held, nights, nextCursor } = getLedger(siteDb()), [latest, ...earlier] = nights;
+  const { waiting, repos, openSource, held, nights, nextCursor } = getLedger(siteDb()), [latest, ...earlier] = nights;
   const failing = openSource.filter((r) => r.findings.length).length;
   return (
     <div className="ytc-root ytc-page ledger" data-theme="morning">
       <SiteHeader current="ledger" />
       <main>
         <h1 className="ytc-title">What the ghosts found in Cage&apos;s projects</h1>
-        {latest ? <LedgerNight night={latest} heading={recent(latest.nightOf) ? 'Last night' : 'The latest night'} /> : <Notice title="The first night's visit hasn't happened yet." />}
+        <p className="ytc-measure">This is the log of Cage&apos;s own agent. It lives on a Sprite, checks Cage&apos;s side projects, finds what will break by next Christmas, and writes a fix for Cage to read.</p>
+        {latest ? <LedgerNight night={latest} heading={recent(latest.nightOf) ? 'Last night' : 'The latest night'} waiting={waiting} /> : <Notice title="The first night's visit hasn't happened yet." />}
         {repos.length > 0 && <section className="ytc-stack">
           <h2 className="ytc-heading">Where each project stands</h2>
           <LedgerProjects repos={repos} />

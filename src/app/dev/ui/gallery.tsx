@@ -89,7 +89,7 @@ export function Gallery() {
       <Part name="SafeResult" theme="morning"><SafeResult testCount={551} /></Part>
       <Part name="EndDateList" theme="morning"><EndDateList items={endDates} /></Part>
       <Part name="LedgerNight" theme="morning">
-        <LedgerNight heading="Last night" night={{ nightOf: '2026-12-27', checked: 2, tests: 557, found: 1, status: 'finished', planned: 2, lateStart: null, entries: [
+        <LedgerNight heading="Last night" night={{ nightOf: '2026-12-27', checked: 2, tests: 557, found: 1, status: 'finished', planned: 2, lateStart: null, remembered: 1, did: [], entries: [
           { repoSlug: 'humbug-coupons', repoName: 'humbug-coupons', isSample: true, visitId: 'example', message: 'Found a new failure and opened a fix', pullRequestUrl: 'https://github.com/Cage4D/humbug-coupons/pulls' },
           { repoSlug: 'rowproof', repoName: 'Rowproof', isSample: false, visitId: 'example-2', message: 'Nothing new', pullRequestUrl: null },
         ] }} />

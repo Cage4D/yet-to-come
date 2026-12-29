@@ -139,6 +139,8 @@ export const LedgerNight = z.object({
   status: z.enum(['finished', 'running', 'stopped', 'missed']),
   planned: Count.nullable(), // how many projects the run set out to check. Null for nights before we kept this
   lateStart: Time.nullable(), // when it really ran, if the scheduled run never started
+  remembered: Count, // failures it saw again and already knew
+  did: z.array(z.string()), // fixes written, proven or opened that night
 });
 export const LedgerRepo = z.object({
   slug: z.string(),
@@ -149,7 +151,9 @@ export const LedgerRepo = z.object({
   visit: z.object({ id: z.string(), commit: z.string(), finishedAt: Time, verdict: Verdict, futureDate: Day, passedToday: Count, failedToday: Count, filesNotRun: Count, broken: Count }),
   findings: z.array(z.object({ finding: SeenFinding, fix: Fix.nullable() })),
 });
-export const Ledger = z.object({ repos: z.array(LedgerRepo), openSource: z.array(LedgerRepo), held: Count, nights: z.array(LedgerNight), nextCursor: z.string().nullable() });
+/** Something only a person can do next. */
+export const LedgerWaiting = z.object({ repoName: z.string(), isSample: z.boolean(), kind: z.enum(['merge', 'read', 'needs_human']), pullRequestUrl: HttpsUrl.nullable() });
+export const Ledger = z.object({ waiting: z.array(LedgerWaiting), repos: z.array(LedgerRepo), openSource: z.array(LedgerRepo), held: Count, nights: z.array(LedgerNight), nextCursor: z.string().nullable() });
 
 export const CreateVisitRequest = z.strictObject({ repoSlug: z.string().min(1).max(80) });
 export const CreateVisitResponse = z.object({ visitId: z.string(), position: Count });
@@ -175,6 +179,7 @@ export type FixProof = z.infer<typeof FixProof>;
 export type Fix = z.infer<typeof Fix>;
 export type VisitEvent = z.infer<typeof VisitEvent>;
 export type VisitDetail = z.infer<typeof VisitDetail>;
+export type LedgerWaiting = z.infer<typeof LedgerWaiting>;
 export type LedgerNight = z.infer<typeof LedgerNight>;
 export type LedgerRepo = z.infer<typeof LedgerRepo>;
 export type Ledger = z.infer<typeof Ledger>;

@@ -2,6 +2,8 @@
 
 Developers can see what will break in their project next Christmas, so they can fix it today.
 
+**It's a personal agent that lives on a [Sprite](https://fly.io/sprites).** It checks my side projects, finds what will break by next Christmas, and writes a fix for me to read. Anyone can also call it on a sample project and watch.
+
 **Try it:** https://ytc-home-caehq.sprites.app (no account needed)
 
 ![The same test on two dates: it passes today and fails on 25 December 2027](docs/images/two-dates.png)

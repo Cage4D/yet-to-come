@@ -101,7 +101,7 @@ describe('a night', () => {
 
 describe('the ledger', () => {
   it('is empty before the first night, and never makes one up', () => {
-    expect(getLedger(db)).toEqual({ repos: [], openSource: [], held: 0, nights: [], nextCursor: null });
+    expect(getLedger(db)).toEqual({ waiting: [], repos: [], openSource: [], held: 0, nights: [], nextCursor: null });
     expect(html(<LedgerPage />)).toContain('The first night&#x27;s visit hasn&#x27;t happened yet.');
   });
   it("keeps other people's projects apart, with the commit and no fix, and says we chose them", async () => {
@@ -143,6 +143,15 @@ describe('the ledger', () => {
     run('2026-12-31', '2026-12-31T02:00:03.000Z', '2026-12-31T02:02:00.000Z');
     expect(nights('2027-01-02T09:00:00Z').map((n) => [n.nightOf, n.status])).toEqual([
       ['2027-01-02', 'missed'], ['2027-01-01', 'missed'], ['2026-12-31', 'finished'], ['2026-12-30', 'stopped'], ['2026-12-29', 'finished'], ['2026-12-28', 'finished']]);
+  });
+  it('sums up the latest night in order, and says what waits for Cage', async () => {
+    const text = () => html(<LedgerPage />).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+    await go([breaks('one'), safe]); fixRow('open'); await go([breaks('one', 'two'), safe]);
+    expect(getLedger(db).waiting).toEqual([{ repoName: 'humbug-coupons', isSample: true, kind: 'merge', pullRequestUrl: 'https://github.com/Cage4D/humbug-coupons/pull/1' }]);
+    expect(text()).toContain('|Remembered|1 known failure, still there.|Found|1 new failure.|Did|');
+    expect(text()).toContain('|Waiting for Cage|Merge the |pull request for humbug-coupons|.|Sample|');
+    await go([safe, safe]);
+    expect(text()).toContain('|Remembered|No known failures.|Found|Nothing new.|Did|No fix written.|Waiting for Cage|Nothing.|');
   });
   it('marks a run finished only when it reaches the end', async () => {
     await go([safe, safe]);

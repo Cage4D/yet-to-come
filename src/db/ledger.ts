@@ -1,4 +1,4 @@
-import { Ledger, type LedgerNight, type LedgerRepo } from '@/shared/schema';
+import { Ledger, type LedgerNight, type LedgerRepo, type LedgerWaiting } from '@/shared/schema';
 import { readSetup } from '@/shared/runner';
 import type { Db } from './index';
 import { findingsOf, openFix } from './visits';
@@ -57,25 +57,34 @@ const heldBack = (db: Db) => db.prepare(`SELECT count(*) FROM repo r WHERE isHel
 /** Straight from the agent's log. If a night ran twice, each project shows its latest run, and every pull request stays. */
 function night(db: Db, nightOf: string, now: number): LedgerNight {
   const rows = db.prepare(`
-    SELECT l.*, r.slug, r.name, r.isSample, (SELECT passed FROM ghost_run WHERE visitId = l.visitId AND ghost = 'present') AS passed
+    SELECT l.*, r.slug, r.name, r.isSample, (SELECT passed FROM ghost_run WHERE visitId = l.visitId AND ghost = 'present') AS passed,
+      (SELECT count(*) FROM visit_finding WHERE visitId = l.visitId) AS seen
     FROM agent_log l LEFT JOIN repo r ON r.id = l.repoId WHERE l.nightOf = ? AND coalesce(r.isHeld, 0) = 0 ORDER BY l.rowid`).all(nightOf) as Row[];
   const groups = new Map<string | null, Row[]>();
   for (const row of rows) {
     const had = groups.get(row.repoId) ?? [];
     groups.set(row.repoId, row.step === 'look' ? [...had.filter((r) => r.step === 'open' && r.repoId && row.repoId && r.message.startsWith('Opened')), row] : [...had, row]);
   }
-  let checked = 0, tests = 0, found = 0;
+  let checked = 0, tests = 0, found = 0, seen = 0;
+  const did: string[] = [];
   const entries = [...groups.values()].map((lines) => {
     const visit = lines.find((l) => l.step === 'visit' && l.passed !== null);
-    if (visit) { checked++; tests += visit.passed; }
+    if (visit) { checked++; tests += visit.passed; seen += visit.seen; }
+    did.push(...lines.filter((l) => ['fix', 'prove'].includes(l.step) || (l.step === 'open' && l.message.startsWith('Opened'))).map((l) => `${l.name}: ${l.message}`));
     found += lines.reduce((n, l) => n + l.found, 0);
     return {
       repoSlug: lines[0]!.slug ?? null, repoName: lines[0]!.name ?? null, isSample: !!lines[0]!.isSample, message: lines.map((l) => l.message).join(' '),
       visitId: visit?.visitId ?? null, pullRequestUrl: lines.findLast((l) => l.url)?.url ?? null,
     };
   });
-  return { nightOf, checked, tests, found, entries, ...outcome(db, nightOf, rows.length > 0, now) };
+  return { nightOf, checked, tests, found, entries, remembered: Math.max(0, seen - found), did, ...outcome(db, nightOf, rows.length > 0, now) };
 }
+
+/** Fixes for failures that are still there, one line for each change. */
+const waiting = (db: Db) => (db.prepare(`
+  SELECT DISTINCT r.name AS repoName, r.isSample, x.pullRequestUrl, CASE x.status WHEN 'open' THEN 'merge' WHEN 'proving' THEN 'read' ELSE 'needs_human' END AS kind
+  FROM fix x JOIN finding f ON f.id = x.findingId JOIN repo r ON r.id = f.repoId
+  WHERE x.status <> 'drafting' AND f.state <> 'gone' AND r.isHeld = 0 AND r.isOpenSource = 0 ORDER BY r.rowid`).all() as Row[]).map((w) => ({ ...w, isSample: !!w.isSample }) as LedgerWaiting);
 
 /** `cursor` is the oldest night the reader already has. */
 export function getLedger(db: Db, cursor?: string, now = Date.now()): Ledger {
@@ -83,6 +92,6 @@ export function getLedger(db: Db, cursor?: string, now = Date.now()): Ledger {
   const days = [...logged, ...missedNights(logged, now)].filter((d) => d < (cursor ?? '9999-12-31')).sort().reverse();
   const shown = days.slice(0, NIGHTS);
   return Ledger.parse({
-    repos: projects(db, false), openSource: projects(db, true), held: heldBack(db), nights: shown.map((d) => night(db, d, now)), nextCursor: days.length > NIGHTS ? shown.at(-1) : null,
+    waiting: waiting(db), repos: projects(db, false), openSource: projects(db, true), held: heldBack(db), nights: shown.map((d) => night(db, d, now)), nextCursor: days.length > NIGHTS ? shown.at(-1) : null,
   });
 }

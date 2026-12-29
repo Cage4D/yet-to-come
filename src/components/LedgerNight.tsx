@@ -18,7 +18,7 @@ function Steps({ night, waiting }: { night: Night; waiting: LedgerWaiting[] }) {
       <dt>Waiting for Cage</dt>
       <dd>{waiting.length ? waiting.map((w, i) => (
         <span className="ledger-wait" key={i}>
-          {w.kind === 'merge' ? <>Merge the <a className="ytc-credit" href={w.pullRequestUrl!}>pull request for {w.repoName}</a>.</> : w.kind === 'read' ? `Read the proven fix for ${w.repoName}.` : `Fix ${w.repoName} by hand. The agent's two tries weren't good enough.`}
+          <span>{w.kind === 'merge' ? <>Merge the <a className="ytc-credit" href={w.pullRequestUrl!}>pull request for {w.repoName}</a>.</> : w.kind === 'read' ? `Read the proven fix for ${w.repoName}.` : `Fix ${w.repoName} by hand. The agent's two tries weren't good enough.`}</span>
           {w.isSample && <SampleLabel />}
         </span>
       )) : 'Nothing.'}</dd>

@@ -115,6 +115,8 @@ describe('the ledger', () => {
     expect(page).toContain('Sample'); expect(page).not.toMatch(/broken/i);
   });
   it('leaves a held project out of everything a visitor can open, and says how many', async () => {
+    db.prepare(`INSERT INTO repo (id, slug, name, githubUrl, language, runner, isSample, isFeatured, isPublic, nightly, isOpenSource, isHeld, checkpointId, presentCommit)
+      VALUES ('held-project', 'held-project', 'held-project', 'https://example.com/held-project', 'node', 'vitest', 0, 0, 0, 0, 1, 1, 'v1', ?)`).run(A);
     const hidden = createVisit(db, 'held-project', 'nightly');
     await runVisit(db, machines([breaks('late cookie')]), hidden); await runVisit(db, machines([safe]), createVisit(db, 'tough-cookie', 'nightly'));
     note(db, '2026-11-01', 'held-project', 'look', 'No new commits.');

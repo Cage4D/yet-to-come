@@ -23,7 +23,8 @@ export const REPOS: Own[] = [
 ];
 
 /** Other people's projects, chosen by us and pinned to one commit. Never open to visitors, never in the nightly run, never fixed.
- * `isHeld` keeps one off the public site until Cage has told its maintainers. */
+ * `isHeld` keeps one off the public site until Cage has told its maintainers. Held projects aren't listed here, because this file is public:
+ * their rows are only in the database on Home, and seeding leaves them alone. */
 export const OPEN_SOURCE: { slug: string; name: string; repo: string; runner: Runner; setup: RepoSetup; isHeld?: 1 }[] = [
   { slug: 'tough-cookie', name: 'tough-cookie', repo: 'salesforce/tough-cookie', runner: 'vitest', setup: { commit: 'a74b218ee5b1374f32c7cd9310a6fb44b5441643', noScripts: true } },
 ];

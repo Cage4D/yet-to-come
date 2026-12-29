@@ -20,6 +20,7 @@ describe('the approved home page', () => {
     const ours = renderToStaticMarkup(<Home />)
       .replace(/<nav class="name ytc-nav"[\s\S]*?<\/nav>/, '')
       .replace(/<div class="begin">(<p class="cue">.*?<\/p>)<a class="ytc-link" href="#try">Try it live<\/a><\/div>/, '$1') // Cage approved this link on 28 December 2026
+      .replace('getUTCFullYear() + 1, 5, 30)', 'getUTCFullYear() + 1, 0, 1)') // Cage's correction, 29 December 2026: the same line as the real pull request
       .replace(/<section id="try"[\s\S]*?<\/section>(?=<section id="works")/, '');
     expect(tidy(ours)).toBe(tidy(page.match(/<body>([\s\S]*?)<script/)![1]!));
   });

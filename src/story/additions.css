@@ -6,6 +6,10 @@
 #try { position: relative; padding: var(--space-7) var(--pad); scroll-margin-top: -1px; } /* one pixel past the night, so the hidden scene stops drawing */
 #try > p { max-width: var(--measure-art); margin-bottom: var(--space-5); }
 @media (max-width: 640px) { .name.ytc-nav { gap: var(--space-2); font-size: 16px; } }
+/* On wide, short screens the clock comes close to the links: first they close up, and on the shortest they move to its other side. */
+@media (min-aspect-ratio: 115/100) and (max-height: 720px) { .name.ytc-nav { gap: var(--space-2); } }
+@media (min-aspect-ratio: 115/100) and (max-height: 640px) { .name.ytc-nav { font-size: 16px; } }
+@media (min-aspect-ratio: 115/100) and (max-height: 580px) { .name.ytc-nav { right: 56vh; } }
 .try-outline div { height: 74px; border-bottom: 1px solid var(--rule); }
 .try-outline div:first-of-type { border-top: 1px solid var(--rule); }
 .try-parts [role='status']:empty { display: none; }

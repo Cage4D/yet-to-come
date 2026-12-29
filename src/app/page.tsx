@@ -27,7 +27,7 @@ export default function Home() {
           <section className="panel hid" id="yet"><div className="date"><span id="d1">26 December</span><span id="d2">2026</span></div><div className="under"><p id="note" className="big">Line 3 stops working.</p><div id="say"><p className="big">Same test. Two dates.</p><p>“The coupon takes 25% off”</p><dl className="two"><dt>Today</dt><dd>passes</dd><dt className="bad">Next Christmas</dt><dd className="bad">fails: 20, not 15</dd></dl></div></div></section>
           <section id="stone" className="hid"><div><h2>humbug-coupons</h2><p>Breaks on <span className="when">30 June 2027</span></p><pre>{"const ENDS_ON =\nnew Date('2027-06-30');"}</pre><p className="where">src/offer.js, line 3</p></div></section>
           <section id="morning" className="panel hid"><h2>It&apos;s not too late.</h2><p>The coupon&apos;s end date was typed into the code. Now the code works it out each year.</p>
-            <pre><del>{"- const ENDS_ON = new Date('2027-06-30');"}</del>{'\n'}<ins>+ const ENDS_ON = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1));</ins></pre>
+            <pre><del>{"- const ENDS_ON = new Date('2027-06-30');"}</del>{'\n'}<ins>+ const ENDS_ON = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 5, 30));</ins></pre>
             <p>All 6 tests pass today and on 25 December 2027.</p></section>
         </div></div>
         <TrySection />

@@ -27,7 +27,7 @@ const endDates: ScheduledFinding[] = [{
 const stone = { project: 'humbug-coupons', file: 'src/offer.js', line: 3, code: "const ENDS_ON = new Date('2027-06-30');" };
 const diff = {
   removed: ["const ENDS_ON = new Date('2027-06-30');"],
-  added: ['const ENDS_ON = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 0, 1));'],
+  added: ['const ENDS_ON = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 5, 30));'],
 };
 const proof = { visitId: 'example', testCount: 6, all: true, futureDate: '2027-12-25', days: { count: 13, from: '2027-06-30', to: '2028-06-24' } };
 const none = () => {};

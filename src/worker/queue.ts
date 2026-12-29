@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import type { Db } from '@/db';
-import { ahead } from '@/db/visits';
+import { ahead, workerSeen } from '@/db/visits';
 import { withLock } from './lock';
 import type { Machines } from './sprites';
 import { addEvent, failVisit, runVisit } from './visit';
@@ -21,7 +21,12 @@ function movePlaces(db: Db) {
   }
 }
 
-const nextInLine = (db: Db) => db.prepare(`SELECT id FROM visit WHERE status = 'queued' AND "trigger" = 'judge' ORDER BY rowid LIMIT 1`).pluck().get() as string | undefined;
+export const nextInLine = (db: Db) => db.prepare(`SELECT id FROM visit WHERE status = 'queued' AND "trigger" = 'judge' ORDER BY rowid LIMIT 1`).pluck().get() as string | undefined;
+
+/** Lets everyone in line go first, for up to `most` ms. Without this, a job that takes the lock again at once would keep them waiting. */
+export async function letVisitorsGo(db: Db, most = 120_000) {
+  for (const end = Date.now() + most; nextInLine(db) && workerSeen(db) && Date.now() < end;) await new Promise((r) => setTimeout(r, 250));
+}
 
 /** Runs the next waiting visit, if there is one and no other job is running. */
 export async function step(db: Db, machines: Machines, tell: (line: string) => void = () => {}): Promise<boolean> {

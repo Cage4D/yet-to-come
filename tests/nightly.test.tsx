@@ -11,11 +11,12 @@ import { type Db, openDb } from '@/db';
 import { getLedger } from '@/db/ledger';
 import { migrate } from '@/db/migrations';
 import { seedRepos } from '@/db/seed-repos';
-import { getVisit, listRepos } from '@/db/visits';
+import { getVisit, listRepos, requestVisit } from '@/db/visits';
 import type { GitHub } from '@/fix/github';
 import { nightWords, visitWords } from '@/shared/words';
 import { newestCommit, nightly, note } from '@/worker/nightly';
 import { withLock } from '@/worker/lock';
+import { heartbeat, step } from '@/worker/queue';
 import type { Machines } from '@/worker/sprites';
 import { createVisit, runVisit } from '@/worker/visit';
 
@@ -92,6 +93,17 @@ describe('a night', () => {
     expect(words('humbug-coupons').message).toContain("there's no result"); expect(words('keel').message).toContain('Nothing new.');
     await withLock(db, () => go([safe, safe], { patience: 0 }));
     expect(words('keel').message).toBe('Other visits were still running, so we left it for tomorrow.');
+  });
+  it('lets a waiting visitor go between two projects', async () => {
+    const order: string[] = [], visitor = { id: '' }, m = machines([safe, safe, safe]);
+    const ran = { ...m, fork: async (a: string, b: string) => { order.push(b); return m.fork(a, b); } };
+    db.prepare("UPDATE repo SET isPublic = 1 WHERE slug = 'humbug-coupons'").run();
+    heartbeat(db);
+    let on = true;
+    const worker = (async () => { while (on) { await step(db, ran); await new Promise((r) => setTimeout(r, 20)); } })();
+    await go([], { machines: ran, newest: async () => { if (!visitor.id) visitor.id = (requestVisit(db, 'humbug-coupons', '1.2.3.4') as { visitId: string }).visitId; return A; } });
+    on = false; await worker;
+    expect(order).toHaveLength(3); expect(order[1]).toContain(visitor.id);
   });
   it('asks the connector first, for a real commit only', async () => {
     const github = { call: async (_: string, path: string) => ({ sha: path === '/repos/Cage4D/Keel/commits/HEAD' ? B : 'no' }) } as unknown as GitHub;

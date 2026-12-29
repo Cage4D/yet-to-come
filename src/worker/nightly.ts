@@ -9,7 +9,7 @@ import { formatDay } from '@/shared/dates';
 import type { VisitEvent } from '@/shared/schema';
 import { visitWords } from '@/shared/words';
 import { withLock } from './lock';
-import { tidy } from './queue';
+import { tidy, letVisitorsGo } from './queue';
 import type { Machines } from './sprites';
 import { createVisit, runVisit } from './visit';
 
@@ -102,7 +102,7 @@ async function one(repo: Repo, night: string, o: Options) {
   }
 }
 
-/** Every one of Cage's own projects in turn. The lock is let go between projects, so a visitor waits for one at most. */
+/** Every one of Cage's own projects in turn. Visitors go first between projects, so they wait for one at most. */
 export async function nightly(o: Options): Promise<void> {
   const { db, machines, tell } = o, night = tonight();
   if (!o.github) note(db, night, null, 'look', "GitHub isn't connected, so no pull request can be opened.");
@@ -116,6 +116,7 @@ export async function nightly(o: Options): Promise<void> {
   } finally { clearInterval(beat); }
 
   async function turn(repo: Repo) {
+    await letVisitorsGo(db);
     const ran = await withLock(db, async () => {
       try {
         await tidy(db, machines);

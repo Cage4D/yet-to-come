@@ -8,7 +8,7 @@ import { loadKey } from './key';
 import { withLock } from './lock';
 import { nightly, note, tonight } from './nightly';
 import { prepare } from './prepare';
-import { keepAwake, tidy } from './queue';
+import { keepAwake, tidy, visitorsLeft } from './queue';
 import { Sprites } from './sprites';
 import { createVisit, runVisit } from './visit';
 
@@ -76,6 +76,7 @@ async function main() {
       await nightly({ db, machines: sprites, github: connector ? new GitHub(connector) : null, draft: claude, prepare: (s) => prepare(db, sprites, s, tell), tell, secrets: [loadKey()] });
     } finally {
       clearInterval(renew);
+      if (!visitorsLeft(db)) keepAwake('--for', '1m'); // then Home may sleep. A visitor's visit asks for its own time
     }
     tell(`Finished. Ghosts left: ${(await sprites.ghosts()).length}`);
   } else if (command === 'cleanup') {

@@ -23,6 +23,8 @@ function movePlaces(db: Db) {
 
 export const nextInLine = (db: Db) => db.prepare(`SELECT id FROM visit WHERE status = 'queued' AND "trigger" = 'judge' ORDER BY rowid LIMIT 1`).pluck().get() as string | undefined;
 
+export const visitorsLeft = (db: Db) => db.prepare(`SELECT count(*) FROM visit WHERE "trigger" = 'judge' AND status NOT IN ('done', 'failed')`).pluck().get() as number > 0;
+
 /** Lets everyone in line go first, for up to `most` ms. Without this, a job that takes the lock again at once would keep them waiting. */
 export async function letVisitorsGo(db: Db, most = 120_000) {
   for (const end = Date.now() + most; nextInLine(db) && workerSeen(db) && Date.now() < end;) await new Promise((r) => setTimeout(r, 250));

@@ -14,7 +14,7 @@ import { changedLines, getVisit, hashVisitor, requestVisit } from '@/db/visits';
 import { VisitDetail, type VisitEvent } from '@/shared/schema';
 import { withLock } from '@/worker/lock';
 import { heartbeat, step } from '@/worker/queue';
-import type { Machines } from '@/worker/sprites';
+import { type Machines, Sprites } from '@/worker/sprites';
 import { recorder } from '@/worker/visit';
 
 let db: Db, folder: string;
@@ -172,4 +172,15 @@ describe('the API', () => {
 it('reads the changed lines out of a patch', () => {
   const diff = '--- a/src/offer.js\n+++ b/src/offer.js\n@@ -3 +3 @@\n-const A = 1;\n+const A = 2;\n';
   expect([changedLines(diff, '-'), changedLines(diff, '+')]).toEqual([['const A = 1;'], ['const A = 2;']]);
+});
+
+describe('copying Template', () => {
+  it('asks again when the connection is lost partway, and clears the half-made copy', async () => {
+    const real = globalThis.fetch, sprites = new Sprites('key'), removed: string[] = [];
+    sprites.remove = async (g) => { removed.push(g); };
+    let asked = 0;
+    globalThis.fetch = (async () => { if (!asked++) throw new Error('lost'); return new Response('{"type":"fork"}'); }) as typeof fetch;
+    try { await sprites.fork('v1', 'ytc-w-ghost-a'); } finally { globalThis.fetch = real; }
+    expect([asked, removed]).toEqual([2, ['ytc-w-ghost-a']]);
+  });
 });

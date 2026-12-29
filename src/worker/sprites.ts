@@ -72,11 +72,19 @@ export class Sprites implements Machines {
     let last = '';
     for (let tries = 0; tries < 3; tries++) {
       if (tries) await wait(1500 * tries);
-      const reply = await fetch(`${API}/v1/sprites/${TEMPLATE}/fork`, {
-        method: 'POST', signal: AbortSignal.timeout(60_000), body: JSON.stringify({ id: checkpointId, new_sprite_name: ghost }),
-        headers: { Authorization: `Bearer ${this.#token}`, 'Content-Type': 'application/json', 'Sprites-Api-Version': '2026-12-01' },
-      });
-      const text = (await reply.text()).replaceAll(this.#token, '<key>');
+      let reply: Response, text: string;
+      try {
+        reply = await fetch(`${API}/v1/sprites/${TEMPLATE}/fork`, {
+          method: 'POST', signal: AbortSignal.timeout(20_000), // it takes about 3 seconds
+          body: JSON.stringify({ id: checkpointId, new_sprite_name: ghost }),
+          headers: { Authorization: `Bearer ${this.#token}`, 'Content-Type': 'application/json', 'Sprites-Api-Version': '2026-12-01' },
+        });
+        text = (await reply.text()).replaceAll(this.#token, '<key>');
+      } catch (error) { // no answer, or the connection was lost partway
+        last = (error as Error).message;
+        await this.remove(ghost);
+        continue;
+      }
       if (reply.ok) {
         const events = text.split('\n').flatMap((l) => { try { return [JSON.parse(l) as { type?: string }]; } catch { return []; } });
         if (events.at(-1)?.type === 'fork') return;

@@ -122,7 +122,7 @@ pnpm typecheck
 - Go programs ignored the moved clock when we tried them.
 - Tests that need a database or another service are left out.
 - If a test runner clears its environment, the moved clock can be lost, and a project could look safe when it isn't.
-- The nightly run has worked when started by hand. It hasn't yet completed a night on its own schedule, or fixed a new failure during one.
+- The nightly run completed its first night on its own schedule on 30 December 2026. It hasn't yet fixed a new failure during one.
 
 ## Credits
 

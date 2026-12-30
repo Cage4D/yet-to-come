@@ -10,9 +10,12 @@ export const newId = () => randomBytes(6).toString('hex');
 const HOUR = 3_600_000, WAITING = 5, PER_HOUR = 5, PER_DAY = 60;
 const UNFINISHED = `status NOT IN ('done', 'failed')`;
 
-/** How many visits must end before this one starts. 0 means it's next and nothing is running. */
+/** How many visits must end before this one starts. Listed projects go before pasted ones. 0 means it's next and nothing is running. */
 export const ahead = (db: Db, visitId: string) =>
-  db.prepare(`SELECT count(*) FROM visit WHERE ${UNFINISHED} AND rowid < (SELECT rowid FROM visit WHERE id = ?)`).pluck().get(visitId) as number;
+  db.prepare(`
+    SELECT count(*) FROM visit v JOIN repo r ON r.id = v.repoId, (SELECT m.rowid AS place, p.isPasted FROM visit m JOIN repo p ON p.id = m.repoId WHERE m.id = @visitId) me
+    WHERE v.status NOT IN ('done', 'failed') AND v.id <> @visitId
+      AND (v.status <> 'queued' OR r.isPasted < me.isPasted OR (r.isPasted = me.isPasted AND v.rowid < me.place))`).pluck().get({ visitId }) as number;
 
 export function addEvent(db: Db, visitId: string, type: VisitEvent['type'], payload: unknown): VisitEvent {
   const seq = ((db.prepare('SELECT max(seq) FROM visit_event WHERE visitId = ?').pluck().get(visitId) as number | null) ?? 0) + 1;
@@ -62,18 +65,21 @@ export const findingsOf = (db: Db, visitId: string) => db.prepare(`
   SELECT vf.*, f.id, f.kind, f.state, f.firstSeenAt, f.lastSeenAt FROM visit_finding vf JOIN finding f ON f.id = vf.findingId WHERE vf.visitId = ? ORDER BY vf.place`).all(visitId) as SeenFinding[];
 
 export function getVisit(db: Db, id: string): VisitDetail | null {
-  const v = db.prepare(`SELECT v.*, r.slug, r.name, r.language, r.isSample, r.githubUrl FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ? AND r.isHeld = 0`).get(id) as Row | undefined;
+  const v = db.prepare(`SELECT v.*, r.slug, r.name, r.language, r.isSample, r.githubUrl, r.isPasted FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ? AND r.isHeld = 0`).get(id) as Row | undefined;
   if (!v) return null;
   const runs = db.prepare(`SELECT * FROM ghost_run WHERE visitId = ? ORDER BY CASE ghost WHEN 'past' THEN 0 WHEN 'present' THEN 1 ELSE 2 END`).all(id) as Row[];
   const findings = findingsOf(db, id);
   const present = runs.find((r) => r.ghost === 'present');
+  const events = eventsAfter(db, id, 0), step = events.findLast((e) => e.type === 'install_step'), installed = events.findLast((e) => e.type === 'installed');
   return VisitDetail.parse({
     ...v,
     isProof: v.trigger === 'fix_check',
-    repo: { slug: v.slug, name: v.name, language: v.language, isSample: !!v.isSample, githubUrl: v.githubUrl },
+    repo: { slug: v.slug, name: v.name, language: v.language, isSample: !!v.isSample, githubUrl: v.githubUrl, isPasted: !!v.isPasted },
+    madeWay: !!v.madeWay,
+    install: step ? { step: step.payload.step, ms: installed?.payload.ms ?? null } : null,
     position: v.status === 'queued' ? ahead(db, id) : null,
     runs: runs.map((r) => ({ ...r, log: JSON.parse(r.logTail) }) as unknown as GhostRun),
-    differences: eventsAfter(db, id, 0).flatMap((e) => (e.type === 'difference' ? [{ ...e.payload, testName: testName(e.payload.testId) }] : [])),
+    differences: events.flatMap((e) => (e.type === 'difference' ? [{ ...e.payload, testName: testName(e.payload.testId) }] : [])),
     alreadyFailing: present ? db.prepare(`SELECT testId FROM test_result WHERE ghostRunId = ? AND status = 'failed' ORDER BY rowid`).pluck().all(present.id) : [],
     finding: findings[0] ?? null,
     otherFindings: findings.slice(1),
@@ -112,7 +118,7 @@ export function requestVisit(db: Db, repoSlug: string, address: string): { visit
     if (mine) return { visitId: mine, position: ahead(db, mine) };
 
     const since = (ms: number) => new Date(Date.now() - ms).toISOString();
-    const count = (sql: string, ...args: unknown[]) => db.prepare(`SELECT count(*) FROM visit WHERE "trigger" = 'judge' AND ${sql}`).pluck().get(...args) as number;
+    const count = (sql: string, ...args: unknown[]) => db.prepare(`SELECT count(*) FROM visit WHERE "trigger" = 'judge' AND repoId NOT IN (SELECT id FROM repo WHERE isPasted = 1) AND ${sql}`).pluck().get(...args) as number;
     if (count(`status = 'queued'`) >= WAITING || count('visitorHash = ? AND createdAt > ?', who, since(HOUR)) >= PER_HOUR || count('createdAt > ?', since(24 * HOUR)) >= PER_DAY) {
       return { status: 429, code: 'visit_limit', message: "That's all the live visits for now.", action: 'See the last visit.', latestVisitId: lastVisit(db, repo.id)?.id };
     }

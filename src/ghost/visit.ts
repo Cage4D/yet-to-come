@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { compare } from '../core/compare';
 import { findDays } from '../core/day';
@@ -6,8 +6,9 @@ import { findLine, type ReadFile } from '../core/line';
 import { count, testName, type Report, type TestResult } from '../core/results';
 import type { RunnerMessage, VisitOrder } from '../shared/runner';
 import type { Ghost } from '../shared/schema';
-import { dateSeenBy, runTests, TimedOut } from './run-tests';
+import { dateSeenBy, runTests as runAll, TimedOut } from './run-tests';
 
+const MOST_TESTS = 3000, MOST_FILE = 2_000_000; // for a pasted project
 const LIVE = 120, TAIL = 80; // 200 lines a ghost: the first as they happen, then the last ones
 const looksFailed = (line: string) => /^\s*(✖|×|✗|●|FAIL\b|FAILED\b|ERROR\b|E {2,}|(\w+)?Error\b)|^\s*\S+ [!=]==? \S+$/.test(line);
 
@@ -15,10 +16,16 @@ const looksFailed = (line: string) => /^\s*(✖|×|✗|●|FAIL\b|FAILED\b|ERROR
 export async function visit(order: VisitOrder, say: (message: RunnerMessage) => void): Promise<void> {
   const ms = (order.ghostSeconds ?? 90) * 1000, today = new Date().toISOString().slice(0, 10);
   const { runner, futureDate, present, folders } = order, christmas = `${futureDate} 09:00:00`;
+  const stranger = Boolean(order.stranger), end = order.stranger ? Date.now() + order.stranger.ms : Infinity;
+  const runTests: typeof runAll = (options) => {
+    const left = end - Date.now();
+    if (left < 1000) throw new TimedOut('There was no time left');
+    return runAll({ ...options, stranger, ms: Math.min(options.ms, left, options.root === order.past ? 30_000 : Infinity) });
+  };
 
   const ghost = async (name: Ghost, root: string, clockDate: string, clock?: string): Promise<Report> => {
     say({ type: 'ghost_started', ghost: name, clockDate });
-    const seen = await dateSeenBy(runner, root, clock);
+    const seen = await dateSeenBy(runner, root, clock, stranger);
     if (seen !== clockDate) throw new Error(`The clock says ${seen || 'nothing'}, not ${clockDate}`);
     let lines = 0;
     const tail: string[] = [], started = Date.now();
@@ -40,8 +47,12 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
   };
 
   try {
-    await ghost('past', order.past, today);
+    if (order.past) {
+      try { await ghost('past', order.past, today); } catch (error) { if (!stranger) throw error; } // a stranger's old release says nothing about today's code
+    }
     const now = await ghost('present', present, today);
+    if (stranger && !now.tests.length && !now.brokenFiles.length) return say({ type: 'failed', code: 'no_tests', reason: 'No tests were found.' });
+    if (stranger && now.tests.length > MOST_TESTS) return say({ type: 'failed', code: 'too_big', reason: `It has ${now.tests.length} tests. The most we take is ${MOST_TESTS}.` });
     if (count(now, 'passed') === 0) return say({ type: 'verdict', verdict: 'baseline_failing' });
     const later = await ghost('future', present, futureDate, christmas);
 
@@ -54,7 +65,9 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
     }
 
     // A failure only counts if it happens three times out of three, and the same test still passes today.
-    let broken = compare(now, later).broken;
+    const compared = compare(now, later);
+    let broken = compared.broken;
+    if (stranger && !broken.length && !compared.safe) return say({ type: 'failed', code: 'not_compared', reason: 'None of the tests that pass today ran on the later date.' });
     const filesOf = (ids: string[]) => [...new Set(broken.filter((t) => ids.includes(t.id)).map((t) => t.file))];
     const again = async (clock?: string) => {
       const report = await runTests({ runner, folders, root: present, clock, ms, files: filesOf(broken.map((t) => t.id)) });
@@ -75,12 +88,12 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
       const failing = new Set(compare(now, report).broken.map((t) => t.id).filter((id) => ids.includes(id)));
       say({ type: 'dating', triedDate: day, passed: failing.size === 0 });
       return failing;
-    });
+    }).catch((error) => { if (stranger && error instanceof TimedOut) return new Map<string, string | null>(); throw error; }); // we saw it fail, but ran out of time to find the day
 
     const read: ReadFile = (path) => {
       const inside = normalize(path);
       if (inside.startsWith('..') || inside.startsWith('/')) return null;
-      try { return readFileSync(join(present, inside), 'utf8'); } catch { return null; }
+      try { const at = lstatSync(join(present, inside)); return at.isFile() && at.size < MOST_FILE ? readFileSync(join(present, inside), 'utf8') : null; } catch { return null; }
     };
     const earliestFirst = (a: TestResult, b: TestResult) => (days.get(a.id) ?? '9').localeCompare(days.get(b.id) ?? '9');
     for (const t of [...broken].sort(earliestFirst)) {
@@ -92,6 +105,7 @@ export async function visit(order: VisitOrder, say: (message: RunnerMessage) => 
     }
     say({ type: 'verdict', verdict: 'breaks' });
   } catch (error) {
-    say({ type: 'failed', code: error instanceof TimedOut ? 'timed_out' : 'failed', reason: String((error as Error).message).slice(0, 500) });
+    const reason = String((error as Error).message).slice(0, 500), none = stranger && /no test(s| files| suites)? (were )?found/i.test(reason);
+    say({ type: 'failed', code: error instanceof TimedOut ? 'timed_out' : none ? 'no_tests' : 'failed', reason });
   }
 }

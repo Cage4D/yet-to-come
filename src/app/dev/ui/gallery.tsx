@@ -1,7 +1,7 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 import {
-  CallButton, ClockShift, CodeChange, EndDateList, FixView, GhostPanel, Gravestone, HowItWorks, LastVisitLink, LedgerNight, LiveLog,
+  CallButton, ClockShift, CodeChange, EndDateList, FixView, GhostPanel, Gravestone, HowItWorks, InstallPanel, LastVisitLink, LedgerNight, LinkField, LiveLog,
   Notice, RepoPicker, SafeResult, SampleLabel, SideBySide, SiteFooter, SiteHeader, StoryPanel, TextLink,
 } from '@/components';
 import type { LogLine, RepoCard, ScheduledFinding } from '@/shared/schema';
@@ -45,6 +45,10 @@ function Picker() {
   const [value, setValue] = useState('humbug-coupons');
   return <RepoPicker repos={repos} value={value} onChange={setValue} />;
 }
+function Paste() {
+  const [link, setLink] = useState('');
+  return <LinkField value={link} onChange={setLink} />;
+}
 function Shift() {
   const [run, setRun] = useState(0);
   return <><ClockShift key={run} from="2026-12-28" to="2027-12-25" active={run > 0} /><TextLink onPress={() => setRun(run + 1)}>Move the clock</TextLink></>;
@@ -66,6 +70,10 @@ export function Gallery() {
       <Part name="TextLink, link and button"><TextLink href="#top">See the last visit</TextLink> <TextLink onPress={none}>Show earlier nights</TextLink></Part>
       <Part name="SampleLabel" theme="morning"><SampleLabel /></Part>
       <Part name="RepoPicker" theme="morning"><Picker /></Part>
+      <Part name="LinkField" theme="morning"><Paste /></Part>
+      <Part name="InstallPanel, waiting, active, done, stopped"><div className="ytc-ghosts">
+        <InstallPanel status="waiting" step={null} ms={null} /><InstallPanel status="active" step="present" ms={null} /><InstallPanel status="passed" step="block" ms={24000} /><InstallPanel status="stopped" step="copy" ms={null} />
+      </div></Part>
       <Part name="LastVisitLink" theme="morning"><LastVisitLink visitId="example" repoName="humbug-coupons" finishedAt="2026-12-28T10:00:00Z" now={NOW} /></Part>
       <Part name="LastVisitLink, older" theme="morning"><LastVisitLink visitId="example" repoName="humbug-coupons" finishedAt="2026-12-26T10:00:00Z" now={NOW} /></Part>
       <Part name="StoryPanel"><div style={{ position: 'relative', height: 260 }}><StoryPanel title="Past" line="Your last release, today." result="All 3 tests pass." /></div></Part>

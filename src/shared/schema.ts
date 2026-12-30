@@ -6,9 +6,15 @@ export const Ghost = z.enum(['past', 'present', 'future']);
 export const Language = z.enum(['node', 'python']);
 export const VisitStatus = z.enum(['queued', 'forking', 'past', 'present', 'future', 'dating', 'done', 'failed']);
 export const Verdict = z.enum(['breaks', 'safe', 'baseline_failing']);
-export const VisitErrorCode = z.enum(['fork_failed', 'timed_out', 'worker_restarted', 'unavailable', 'failed']);
+export const VisitErrorCode = z.enum([
+  'fork_failed', 'timed_out', 'worker_restarted', 'unavailable', 'failed',
+  'install_failed', 'too_big', 'no_tests', 'not_compared', 'made_way', // pasted projects only
+]);
+/** What installing a pasted project is doing now. */
+export const InstallStep = z.enum(['copy', 'present', 'past', 'block']);
 export const ApiErrorCode = z.enum([
   'repo_not_found', 'not_prepared', 'visit_limit', 'visit_not_found', 'bad_request', 'unavailable', 'internal',
+  'link_refused', 'paste_off', 'paste_limit',
 ]);
 
 const Day = z.iso.date(); // 2027-06-30
@@ -90,11 +96,13 @@ export const Fix = z.object({
 const event = <T extends string, P extends z.ZodRawShape>(type: T, payload: P) =>
   z.object({ seq: Count, type: z.literal(type), payload: z.object(payload) });
 export const VisitEvent = z.discriminatedUnion('type', [
-  event('queued', { position: Count }),
+  event('queued', { position: Count, again: z.boolean().default(false) }), // again: it was stopped for a listed project
   event('forked', { ms: Count }),
+  event('install_step', { step: InstallStep }),
+  event('installed', { ms: Count }),
   event('ghost_started', { ghost: Ghost, clockDate: Day }),
   event('log', { ghost: Ghost, line: z.string().max(500), failed: z.boolean().default(false) }),
-  event('ghost_finished', { ghost: Ghost, passed: Count, failed: Count }),
+  event('ghost_finished', { ghost: Ghost, passed: Count, failed: Count, skipped: Count.default(0) }),
   event('difference', { testId: z.string(), message: z.string().nullable() }),
   event('dating', { triedDate: Day, passed: z.boolean() }),
   event('verdict', { verdict: Verdict, findingId: z.string().nullable() }),
@@ -104,10 +112,13 @@ export const VisitEvent = z.discriminatedUnion('type', [
 export const VisitDetail = z.object({
   id: z.string(),
   isProof: z.boolean(), // it ran a fix, not the project as it is
-  repo: z.object({ slug: z.string(), name: z.string(), language: Language, isSample: z.boolean(), githubUrl: HttpsUrl }),
+  repo: z.object({ slug: z.string(), name: z.string(), language: Language, isSample: z.boolean(), githubUrl: HttpsUrl, isPasted: z.boolean() }),
   status: VisitStatus,
   verdict: Verdict.nullable(),
   errorCode: VisitErrorCode.nullable(),
+  why: z.string().max(500).nullable(), // from the project itself, so it's shown as plain text
+  madeWay: z.boolean(),
+  install: z.object({ step: InstallStep, ms: Count.nullable() }).nullable(), // ms once it's installed
   position: Count.nullable(),
   futureDate: Day,
   commit: z.string(),
@@ -155,7 +166,8 @@ export const LedgerRepo = z.object({
 export const LedgerWaiting = z.object({ repoName: z.string(), isSample: z.boolean(), kind: z.enum(['merge', 'read', 'needs_human']), pullRequestUrl: HttpsUrl.nullable() });
 export const Ledger = z.object({ waiting: z.array(LedgerWaiting), repos: z.array(LedgerRepo), openSource: z.array(LedgerRepo), held: Count, nights: z.array(LedgerNight), nextCursor: z.string().nullable() });
 
-export const CreateVisitRequest = z.strictObject({ repoSlug: z.string().min(1).max(80) });
+export const CreateVisitRequest = z.union([z.strictObject({ repoSlug: z.string().min(1).max(80) }), z.strictObject({ githubLink: z.string().min(1).max(300) })]);
+export const PasteStatus = z.object({ on: z.boolean() });
 export const CreateVisitResponse = z.object({ visitId: z.string(), position: Count });
 export const Health = z.object({ ok: z.boolean(), worker: z.boolean(), lastVisitAt: Time.nullable() });
 export const ApiError = z.object({
@@ -163,6 +175,8 @@ export const ApiError = z.object({
 });
 
 export type Ghost = z.infer<typeof Ghost>;
+export type InstallStep = z.infer<typeof InstallStep>;
+export type CreateVisitRequest = z.infer<typeof CreateVisitRequest>;
 export type Language = z.infer<typeof Language>;
 export type VisitStatus = z.infer<typeof VisitStatus>;
 export type VisitErrorCode = z.infer<typeof VisitErrorCode>;

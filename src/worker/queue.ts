@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import type { Db } from '@/db';
 import { ahead, workerSeen } from '@/db/visits';
 import { withLock } from './lock';
+import { runPasted } from './pasted';
 import type { Machines } from './sprites';
 import { addEvent, failVisit, runVisit } from './visit';
 
@@ -17,11 +18,14 @@ function movePlaces(db: Db) {
   for (const id of db.prepare(`SELECT id FROM visit WHERE status = 'queued' AND "trigger" = 'judge'`).pluck().all() as string[]) {
     const position = ahead(db, id);
     const last = db.prepare(`SELECT payload FROM visit_event WHERE visitId = ? AND type = 'queued' ORDER BY seq DESC LIMIT 1`).pluck().get(id) as string | undefined;
-    if (!last || JSON.parse(last).position !== position) addEvent(db, id, 'queued', { position });
+    const was = last ? JSON.parse(last) as { position: number; again?: boolean } : null;
+    if (was?.position !== position) addEvent(db, id, 'queued', { position, again: was?.again ?? false });
   }
 }
 
-export const nextInLine = (db: Db) => db.prepare(`SELECT id FROM visit WHERE status = 'queued' AND "trigger" = 'judge' ORDER BY rowid LIMIT 1`).pluck().get() as string | undefined;
+/** Listed projects first, then pasted ones. */
+export const nextInLine = (db: Db) => db.prepare(`
+  SELECT v.id FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.status = 'queued' AND v."trigger" = 'judge' ORDER BY r.isPasted, v.rowid LIMIT 1`).pluck().get() as string | undefined;
 
 export const visitorsLeft = (db: Db) => db.prepare(`SELECT count(*) FROM visit WHERE "trigger" = 'judge' AND status NOT IN ('done', 'failed')`).pluck().get() as number > 0;
 
@@ -39,7 +43,8 @@ export async function step(db: Db, machines: Machines, tell: (line: string) => v
     try {
       await tidy(db, machines);
       tell(`Visit ${id} started`);
-      const reason = await runVisit(db, machines, id);
+      const isPasted = db.prepare('SELECT r.isPasted FROM visit v JOIN repo r ON r.id = v.repoId WHERE v.id = ?').pluck().get(id);
+      const reason = await (isPasted ? runPasted : runVisit)(db, machines, id);
       tell(`Visit ${id} ${reason ? `failed: ${reason}` : 'finished'}`);
     } catch (error) {
       tell(`Visit ${id}: ${(error as Error).message}`);

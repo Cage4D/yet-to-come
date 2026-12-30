@@ -3,6 +3,8 @@ import { SpritesClient } from '@fly/sprites';
 
 export const TEMPLATE = 'ytc-w-template';
 export const GHOST_PREFIX = 'ytc-w-ghost-';
+/** Template with its tools and no project on it, saved on 28 December 2026. */
+export const CLEAN = 'v2';
 const API = 'https://api.sprites.dev';
 const BLOCKED = [{ domain: '*', action: 'deny' as const }];
 /** Only while a project is being installed. */
@@ -14,7 +16,11 @@ function mustBeWorker(name: string) {
   if (!name.startsWith('ytc-w-')) throw new Error(`Refusing to touch ${name}`);
 }
 
-export type RunOptions = { onLine?: (line: string) => void; ms: number };
+/** Only while a pasted project is being installed. Node projects need nothing else. */
+const INSTALL_PASTED = ['github.com', 'registry.npmjs.org'].map((domain) => ({ domain, action: 'allow' as const }));
+
+/** `signal` stops the command early, and its reason becomes the error. `most` is the most bytes it may print. */
+export type RunOptions = { onLine?: (line: string) => void; ms: number; signal?: AbortSignal; most?: number };
 
 /** What a visit needs from the place it runs. */
 export type Machines = {
@@ -23,6 +29,8 @@ export type Machines = {
   run(name: string, argv: string[], options: RunOptions): Promise<string>;
   put(name: string, path: string, text: string): Promise<void>;
   remove(ghost: string): Promise<void>;
+  /** Opens a Ghost to GitHub and npm for an install, or closes it to everything. */
+  network(ghost: string, open: boolean): Promise<void>;
 };
 
 export class Sprites implements Machines {
@@ -40,7 +48,7 @@ export class Sprites implements Machines {
   }
 
   /** Runs one command and returns its output. Throws if it fails or takes too long. */
-  async run(name: string, argv: string[], { onLine, ms }: RunOptions): Promise<string> {
+  async run(name: string, argv: string[], { onLine, ms, signal, most }: RunOptions): Promise<string> {
     const child = this.#sprite(name).spawn(argv[0]!, argv.slice(1));
     const out: string[] = [], err: string[] = [];
     let broken!: (error: unknown) => void;
@@ -49,17 +57,31 @@ export class Sprites implements Machines {
     const read = (stream: NodeJS.ReadableStream, into: string[], tell?: (line: string) => void) =>
       new Promise<void>((done) => createInterface({ input: stream }).on('line', (l) => { into.push(l); if (into.length > 5000) into.shift(); try { tell?.(l); } catch (error) { broken(error); } }) // one bad line ends this visit, not the whole worker
         .on('close', done));
+    const stopped = () => broken(signal!.reason);
+    if (signal?.aborted) stopped();
+    signal?.addEventListener('abort', stopped, { once: true });
+    let size = 0;
+    if (most) for (const s of [child.stdout, child.stderr]) s.on('data', (d: Buffer) => { size += d.length; if (size > most) broken(new Error(`${name}: it printed too much`)); });
+    let ended = false;
     const streams = Promise.all([read(child.stdout, out, onLine), read(child.stderr, err)]);
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_, reject) => { timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(`${name}: stopped after ${ms / 1000} seconds`)); }, ms); });
     try {
       const code = await Promise.race([child.wait(), late, failed]);
+      ended = true;
       await Promise.race([streams, wait(2000)]);
       if (code !== 0) throw new Error(`${name}: ${argv[0]} ended with ${code}. ${err.slice(-15).join('\n').slice(-1500)}`);
       return out.join('\n');
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', stopped);
+      if (!ended) child.kill('SIGKILL');
     }
+  }
+
+  async network(ghost: string, open: boolean) {
+    if (!ghost.startsWith(GHOST_PREFIX)) throw new Error(`Refusing to change ${ghost}`);
+    await this.#sprite(ghost).updateNetworkPolicy({ rules: open ? INSTALL_PASTED : BLOCKED });
   }
 
   async put(name: string, path: string, text: string) {

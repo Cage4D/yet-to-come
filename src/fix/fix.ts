@@ -18,7 +18,7 @@ export const proofDays = (from: string) => Array.from({ length: 13 }, (_, i) => 
 type Repo = { id: string; slug: string; name: string; githubUrl: string; presentCommit: string; isSample: number; isOpenSource: number };
 type Tell = (line: string) => void;
 const repoOf = (db: Db, slug: string) => {
-  const repo = db.prepare('SELECT id, slug, name, githubUrl, presentCommit, isSample, isOpenSource FROM repo WHERE slug = ?').get(slug) as Repo | undefined;
+  const repo = db.prepare('SELECT id, slug, name, githubUrl, presentCommit, isSample, isOpenSource OR isPasted AS isOpenSource FROM repo WHERE slug = ?').get(slug) as Repo | undefined;
   if (!repo) throw new Error(`There is no project called ${slug}`);
   if (repo.isOpenSource) throw new Error(`${repo.name} isn't ours, so we report what we saw and never write a fix`);
   return repo;

@@ -2,10 +2,10 @@ import { formatDay } from './dates';
 import type { LedgerNight, Verdict } from './schema';
 
 const tests = (n: number) => `${n} ${n === 1 ? 'test' : 'tests'}`;
-/** More tests failing today than passing leaves too little to call a project safe. */
-export const tooLittle = (passedToday: number, failedToday: number) => failedToday > passedToday;
+/** When half its tests or more fail or are skipped today, too little ran to call a project safe. */
+export const tooLittle = (passedToday: number, failedToday: number, skippedToday = 0) => failedToday + skippedToday >= passedToday;
 
-type Seen = { verdict: Verdict; passedToday: number; failedToday: number; filesNotRun: number; broken: number; futureDate: string };
+type Seen = { verdict: Verdict; passedToday: number; failedToday: number; skippedToday?: number; filesNotRun: number; broken: number; futureDate: string };
 /** What was left out, in words. A file that can't load on our copy is our limit, not a failing test. */
 export function leftOutWords(tests: number, files: number): string {
   const parts = [
@@ -15,13 +15,16 @@ export function leftOutWords(tests: number, files: number): string {
   return parts.length ? `We left out ${parts.join(' and ')}.` : '';
 }
 /** What a visit saw, in plain sentences. It names tests that fail, and never calls a project broken. `failedToday` counts files that couldn't run too. */
-export function visitWords({ verdict, passedToday, failedToday, filesNotRun, broken, futureDate }: Seen): string {
+export function visitWords({ verdict, passedToday, failedToday, skippedToday = 0, filesNotRun, broken, futureDate }: Seen): string {
   const then = formatDay(futureDate);
   if (verdict === 'baseline_failing') return "No tests pass today, so there's nothing to compare.";
   const first = verdict === 'breaks'
     ? `${tests(passedToday)} pass today, and ${broken} of them ${broken === 1 ? 'fails' : 'fail'} on ${then}.`
     : passedToday === 1 ? `1 test passes today and on ${then}.` : `${passedToday} tests pass today and on ${then}.`;
-  if (tooLittle(passedToday, failedToday)) return `${first} Most of its tests, ${failedToday}, can't pass on our copy today, so this says little about the project.`;
+  if (tooLittle(passedToday, failedToday, skippedToday)) {
+    const not = skippedToday ? `Another ${failedToday + skippedToday} were skipped or can't pass on our copy today` : failedToday === passedToday ? `Another ${failedToday} can't pass on our copy today` : `Most of its tests, ${failedToday}, can't pass on our copy today`;
+    return `${first} ${not}, so this says little about the project.`;
+  }
   return [first, leftOutWords(failedToday - filesNotRun, filesNotRun)].filter(Boolean).join(' ');
 }
 

@@ -38,7 +38,7 @@ const safe = [...run('past', today, 3), ...run('present', today, 6), ...run('fut
 const breaks = (...titles: string[]) => [...run('past', today, 3), ...run('present', today, 6), ...run('future', '2027-12-25', 6 - titles.length, titles.length), ...titles.map(found), { type: 'verdict', verdict: 'breaks' }];
 function machines(scripts: unknown[][]): Machines {
   const alive = new Set<string>();
-  return { put: async () => {}, ghosts: async () => [...alive], remove: async (g) => { alive.delete(g); }, fork: async (_, g) => { alive.add(g); },
+  return { put: async () => {}, network: async () => {}, ghosts: async () => [...alive], remove: async (g) => { alive.delete(g); }, fork: async (_, g) => { alive.add(g); },
     run: async (_, __, { onLine }) => { for (const m of scripts.shift() ?? []) onLine?.(JSON.stringify(m)); return ''; } };
 }
 const go = (scripts: unknown[][], more: Partial<Parameters<typeof nightly>[0]> = {}) => nightly({

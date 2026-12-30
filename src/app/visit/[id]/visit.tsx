@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ClockShift, EndDateList, FixView, GhostPanel, Gravestone, Notice, SafeResult, SampleLabel, SideBySide, SiteFooter, SiteHeader } from '@/components';
+import { ClockShift, EndDateList, FixView, GhostPanel, Gravestone, InstallPanel, Notice, SafeResult, SampleLabel, SideBySide, SiteFooter, SiteHeader } from '@/components';
 import { SEPARATOR } from '@/core/results';
 import { callTheGhosts } from '@/shared/call';
 import { formatDay } from '@/shared/dates';
@@ -15,6 +15,18 @@ const WENT_WRONG: Record<VisitErrorCode, string> = {
   worker_restarted: 'This visit was cut off.',
   unavailable: "That's all the live visits for now.",
   failed: "This visit stopped before it finished.",
+  install_failed: "We couldn't install this project.",
+  too_big: 'This project is too big for us to run.',
+  no_tests: "We couldn't find any tests to run.",
+  not_compared: "Its tests didn't run on both dates, so we can't compare.",
+  made_way: 'Someone was waiting for a listed project, so we stopped this one.',
+};
+/** What a visitor can make of it, when the project is one they pasted. */
+const PASTED_HELP: Partial<Record<VisitErrorCode, string>> = {
+  timed_out: 'A pasted project gets 3 minutes to install and run.',
+  install_failed: "We install from the project's own lockfile, on Node 26, without running install scripts.",
+  no_tests: 'We looked in the top folder, using its own test runner.',
+  made_way: 'You can paste it again later.',
 };
 const NAME = { past: 'Past', present: 'Present', future: 'Yet to Come' } as const;
 const CLOCK_MS = 2300, READ_MS = 4500;
@@ -23,13 +35,13 @@ const CLOCK_MS = 2300, READ_MS = 4500;
 function spoken(view: VisitView): string {
   if (view.stage === 'queued' && view.position > 0) return `You're number ${view.position} in line.`;
   if (view.verdict === 'breaks') return 'Finished. A test that passes today fails next Christmas.';
-  if (view.verdict === 'safe' && view.ghosts.present.counts && tooLittle(view.ghosts.present.counts.passed, view.ghosts.present.counts.failed)) return "Finished. Too few tests ran to say it's safe.";
+  if (view.verdict === 'safe' && view.ghosts.present.counts && tooLittle(view.ghosts.present.counts.passed, view.ghosts.present.counts.failed, view.ghosts.present.counts.skipped)) return "Finished. Too few tests ran to say it's safe.";
   if (view.verdict === 'safe') return "Finished. You're safe until next Christmas.";
   if (view.verdict === 'baseline_failing') return "This project's tests don't pass today, so we can't compare.";
   if (view.errorCode) return WENT_WRONG[view.errorCode];
   if (view.differences.length) return 'Same test, two dates. It passes today and fails next Christmas. Finding the day it breaks.';
   const ghost = [...GHOSTS].reverse().find((g) => view.ghosts[g].status !== 'waiting');
-  if (!ghost) return 'Calling the ghosts…';
+  if (!ghost) return view.install.status === 'active' ? 'Installing the project.' : 'Calling the ghosts…';
   const { status, counts } = view.ghosts[ghost];
   return counts ? `${NAME[ghost]} finished. ${counts.passed} pass, ${counts.failed} fail.` : status === 'active' ? `${NAME[ghost]} is running.` : '';
 }
@@ -75,11 +87,17 @@ function Failed({ detail, code }: { detail: VisitDetail; code: VisitErrorCode })
   const [state, setState] = useState<'idle' | 'starting' | string>('idle');
   const again = async () => {
     setState('starting');
-    const reply = await callTheGhosts(detail.repo.slug);
+    const reply = await callTheGhosts({ repoSlug: detail.repo.slug });
     if ('visitId' in reply) location.assign(`/visit/${reply.visitId}`);
     else setState(reply.error.message);
   };
   const last = detail.lastSavedVisit;
+  if (detail.repo.isPasted) return (
+    <div className="ytc-stack">
+      <Notice title={WENT_WRONG[code]} body={PASTED_HELP[code]} action={{ label: 'Choose another project', href: '/#try', main: true }} />
+      {detail.why && ['install_failed', 'too_big', 'failed'].includes(code) && <><h3 className="ytc-only-read">What it said</h3><p className="visit-names">{detail.why}</p></>}
+    </div>
+  );
   return (
     <Notice title={state === 'idle' || state === 'starting' ? WENT_WRONG[code] : state} body="Nothing is wrong with the project."
       action={state === 'idle' ? { label: 'Try again', onPress: again, main: true } : state === 'starting' ? { label: 'Calling the ghosts…', onPress: () => {}, main: true } : undefined}
@@ -113,11 +131,11 @@ export function Visit({ first }: { first: VisitDetail }) {
   const shown = finding ? { testName: finding.title, message: finding.message } : view.differences[0];
   const canWake = Boolean(fix?.proof && fix.pullRequestUrl && fix.summary);
   const waiting = view.stage === 'queued' && view.position > 0;
-  const calling = live && !waiting && GHOSTS.every((g) => view.ghosts[g].status === 'waiting');
+  const calling = live && !waiting && view.install.status === 'waiting' && GHOSTS.every((g) => view.ghosts[g].status === 'waiting');
   const finished = view.stage === 'done' || view.stage === 'failed';
 
   const wake = () => { setAwake(true); requestAnimationFrame(() => { show(morning.current!); morning.current!.querySelector('h2')!.focus({ preventScroll: true }); }); };
-  const present = view.ghosts.present.counts, little = present !== null && tooLittle(present.passed, present.failed);
+  const present = view.ghosts.present.counts, little = present !== null && tooLittle(present.passed, present.failed, present.skipped);
   const files = detail.alreadyFailing.filter((t) => !t.includes(SEPARATOR)); // a whole file, not a test in it
   const theme = awake || view.verdict === 'safe' ? 'morning' : 'night';
 
@@ -132,14 +150,16 @@ export function Visit({ first }: { first: VisitDetail }) {
             {repo.isSample && <SampleLabel />}
           </div>
           {repo.isSample && <p className="ytc-fine">We made this small project for the demo. The tests, the failure and the fix are real.</p>}
+          {repo.isPasted && <p className="ytc-fine">Someone pasted a link to this public project. Anyone with the link to this page can see these results.</p>}
           <Clock today={today} future={detail.futureDate} shifted={shifted} live={live && settled} follow={follow} />
           {!live && finished && <p>{detail.isProof ? 'This run checked a fix' : 'This visit ran'} on {formatDay(detail.finishedAt ?? detail.createdAt)}.</p>}
-          {waiting && <Notice title={`You're number ${view.position} in line.`} body="Visits run one at a time."
+          {waiting && <Notice title={`You're number ${view.position} in line.`} body={view.again ? "Someone chose a listed project, so we stopped yours. It starts again by itself." : 'Visits run one at a time.'}
             action={detail.lastSavedVisit ? { label: 'See the last visit', href: `/visit/${detail.lastSavedVisit.id}` } : undefined} />}
           {calling && !lost && <p>Calling the ghosts…</p>}
           {lost && <p>Reconnecting…</p>}
           <h2 className="ytc-only-read">The three ghosts</h2>
           <div className="ytc-ghosts">
+            {repo.isPasted && <InstallPanel {...view.install} />}
             {GHOSTS.map((g) => <GhostPanel key={g} ghost={g} date={detail.futureDate} status={view.ghosts[g].status} counts={view.ghosts[g].counts} lines={view.ghosts[g].lines} />)}
           </div>
           {finished && view.verdict !== 'baseline_failing' && <LeftOut tests={detail.alreadyFailing.filter((t) => !files.includes(t))} files={files} />}
@@ -147,7 +167,7 @@ export function Visit({ first }: { first: VisitDetail }) {
 
         {view.errorCode && <Part live={live} follow={follow}><Failed detail={detail} code={view.errorCode} /></Part>}
         {view.verdict === 'baseline_failing' && <Part live={live} follow={follow}>
-          <Notice title="This project's tests don't pass today, so we can't compare." action={{ label: 'Choose another project', href: '/#try' }} />
+          <Notice title="This project's tests don't pass today, so we can't compare." body={repo.isPasted ? 'Tests that need a database, the internet or a build step can fail on our copy.' : undefined} action={{ label: 'Choose another project', href: '/#try' }} />
         </Part>}
 
         {shown && view.stage !== 'failed' && view.verdict !== 'safe' && <Part live={live} follow={follow} screen>
@@ -172,8 +192,8 @@ export function Visit({ first }: { first: VisitDetail }) {
         </>}
 
         {view.verdict === 'safe' && <Part live={live} follow={follow}>
-          {little ? <Notice title="Too few tests ran to say it's safe." body={visitWords({ verdict: 'safe', passedToday: present!.passed, failedToday: present!.failed, filesNotRun: files.length, broken: 0, futureDate: detail.futureDate })} />
-          : <SafeResult testCount={view.ghosts.future.counts?.passed ?? 0} all={!detail.alreadyFailing.length && !view.ghosts.future.counts?.failed} />}
+          {little ? <Notice title="Too few tests ran to say it's safe." body={visitWords({ verdict: 'safe', passedToday: present!.passed, failedToday: present!.failed, skippedToday: present!.skipped, filesNotRun: files.length, broken: 0, futureDate: detail.futureDate })} />
+          : <SafeResult testCount={view.ghosts.future.counts?.passed ?? 0} all={!detail.alreadyFailing.length && !view.ghosts.future.counts?.failed && !present?.skipped} />}
         </Part>}
         {(view.verdict === 'safe' || view.verdict === 'breaks') && detail.endDates.length > 0 && <div className="visit-part"><EndDateList items={detail.endDates} /></div>}
       </main>

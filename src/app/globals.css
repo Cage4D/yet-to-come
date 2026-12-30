@@ -44,3 +44,14 @@ a.ytc-button { display: inline-flex; align-items: center; text-decoration: none;
 .ledger-steps dd { margin: 0; overflow-wrap: anywhere; }
 .ledger-wait { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); align-items: baseline; }
 @media (max-width: 640px) { .ledger-steps { grid-template-columns: 1fr; gap: 0; } .ledger-steps dd + dt { margin-top: var(--space-3); } }
+
+/* A pasted project: the field under the list, and the installing row. Rules and type only, from the same tokens. */
+.ytc-link-field { display: grid; gap: var(--space-2); width: 100%; max-width: 760px; }
+.ytc-link-field input { font: inherit; color: inherit; width: 100%; min-height: var(--control-height); padding: 0; background: none; border: 0; border-bottom: 1px solid var(--rule-strong); border-radius: var(--radius-none); }
+.ytc-link-field input::placeholder { color: var(--ink-quiet); opacity: 1; }
+.ytc-link-field input:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.ytc-link-field input[disabled] { color: var(--ink-quiet); opacity: 1; }
+.ytc-link-field p { margin: 0; }
+.ytc-ghost .ytc-row-plain { cursor: default; }
+.ytc-ghost[data-status='active'] .ytc-row-plain { color: inherit; }
+.ytc-row-plain h3 { margin: 0; }

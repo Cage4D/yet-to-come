@@ -43,7 +43,7 @@ const BREAKS = [...run('past', '2026-12-28'), ...run('present', '2026-12-28'), .
 function machines(script: unknown[] = BREAKS, broken: Partial<Machines> = {}) {
   const alive = new Set<string>(); let most = 0;
   return { alive, get most() { return most; },
-    put: async () => {}, ghosts: async () => [...alive], remove: async (g: string) => { alive.delete(g); },
+    put: async () => {}, network: async () => {}, ghosts: async () => [...alive], remove: async (g: string) => { alive.delete(g); },
     fork: async (_: string, g: string) => { alive.add(g); most = Math.max(most, alive.size); },
     run: async (_: string, __: string[], { onLine }: { onLine?: (l: string) => void }) => { for (const m of script) onLine?.(JSON.stringify(m)); return ''; }, ...broken };
 }

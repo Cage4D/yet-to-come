@@ -44,6 +44,7 @@ export class LocalMachines implements Machines {
     if (!ghost.startsWith(GHOST_PREFIX)) throw new Error(`Refusing to delete ${ghost}`);
     rmSync(join(ROOT, ghost), { recursive: true, force: true });
   }
+  network = async () => { throw new Error('Pasted projects only run on a Sprite, never on this computer'); };
   put = async (ghost: string, path: string, text: string) => writeFileSync(join(ROOT, ghost, basename(path)), text);
   async run(ghost: string, argv: string[], { onLine, ms }: RunOptions) {
     if (argv[0] === 'git') return (await promisify(execFile)('git', ['-C', join(ROOT, ghost, 'present'), 'apply', '--whitespace=nowarn', join(ROOT, ghost, basename(argv.at(-1)!))])).stdout;

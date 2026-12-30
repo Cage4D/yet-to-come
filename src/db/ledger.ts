@@ -40,7 +40,7 @@ function projects(db: Db, openSource: boolean): LedgerRepo[] {
       (SELECT count(*) FROM test_result t WHERE t.ghostRunId = g.id AND t.status = 'failed' AND t.testId = t.file) AS filesNotRun
     FROM repo r JOIN visit v ON v.id = (SELECT id FROM visit WHERE repoId = r.id AND status = 'done' AND "trigger" <> 'fix_check' ORDER BY finishedAt DESC LIMIT 1)
     LEFT JOIN ghost_run g ON g.visitId = v.id AND g.ghost = 'present'
-    WHERE r.isOpenSource = ? AND r.isHeld = 0 ORDER BY r.isFeatured DESC, r.rowid`).all(openSource ? 1 : 0) as Row[];
+    WHERE r.isOpenSource = ? AND r.isHeld = 0 AND r.isPasted = 0 ORDER BY r.isFeatured DESC, r.rowid`).all(openSource ? 1 : 0) as Row[];
   return rows.map((r) => {
     const findings = findingsOf(db, r.id);
     return {

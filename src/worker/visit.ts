@@ -17,9 +17,9 @@ export function createVisit(db: Db, slug: string, trigger: Trigger): string {
 }
 
 /** Ends a visit that hasn't ended. */
-export function failVisit(db: Db, id: string, code: VisitErrorCode): VisitEvent | null {
+export function failVisit(db: Db, id: string, code: VisitErrorCode, why: string | null = null): VisitEvent | null {
   return db.transaction(() => {
-    const { changes } = db.prepare(`UPDATE visit SET status = 'failed', errorCode = ?, finishedAt = ? WHERE id = ? AND status NOT IN ('done', 'failed')`).run(code, now(), id);
+    const { changes } = db.prepare(`UPDATE visit SET status = 'failed', errorCode = ?, why = ?, finishedAt = ? WHERE id = ? AND status NOT IN ('done', 'failed')`).run(code, why, now(), id);
     return changes ? addEvent(db, id, 'failed', { code }) : null;
   }).immediate();
 }
@@ -27,16 +27,17 @@ export function failVisit(db: Db, id: string, code: VisitErrorCode): VisitEvent 
 /** Turns what the Ghost says into saved rows and events. Kept apart from the Sprite so it can be tested alone. */
 export function recorder(db: Db, visitId: string, onEvent: (event: VisitEvent) => void = () => {}) {
   const visit = db.prepare('SELECT repoId, "trigger" FROM visit WHERE id = ?').get(visitId) as { repoId: string; trigger: Trigger };
+  const isPasted = db.prepare('SELECT isPasted FROM repo WHERE id = ?').pluck().get(visit.repoId) === 1;
   const logs: Record<string, LogLine[]> = {};
   const found: string[] = [];
   let over = false;
 
   const event = (type: VisitEvent['type'], payload: unknown) => onEvent(addEvent(db, visitId, type, payload));
   const status = (value: string) => db.prepare('UPDATE visit SET status = ? WHERE id = ?').run(value, visitId);
-  const fail = (code: VisitErrorCode) => {
+  const fail = (code: VisitErrorCode, why?: string) => {
     if (over) return;
     over = true;
-    const made = failVisit(db, visitId, code);
+    const made = failVisit(db, visitId, code, why);
     if (made) onEvent(made);
   };
 
@@ -50,7 +51,7 @@ export function recorder(db: Db, visitId: string, onEvent: (event: VisitEvent) =
           .run(id, visitId, m.ghost, m.clockDate, m.passed, m.failed, m.skipped, m.durationMs, JSON.stringify((logs[m.ghost] ?? []).slice(-200)));
         const put = db.prepare('INSERT INTO test_result VALUES (?, ?, ?, ?, ?, ?)');
         for (const t of m.tests) put.run(id, t.id, t.status, t.message, t.file, t.line);
-        event(m.type, { ghost: m.ghost, passed: m.passed, failed: m.failed });
+        event(m.type, { ghost: m.ghost, passed: m.passed, failed: m.failed, skipped: m.skipped });
         break;
       }
       case 'difference': status('dating'); event(m.type, { testId: m.testId, message: m.message }); break;
@@ -78,7 +79,7 @@ export function recorder(db: Db, visitId: string, onEvent: (event: VisitEvent) =
         db.prepare(`UPDATE visit SET status = 'done', verdict = ?, finishedAt = ? WHERE id = ?`).run(m.verdict, now(), visitId);
         event(m.type, { verdict: m.verdict, findingId: found[0] ?? null }); // the runner sends the earliest first
         break;
-      case 'failed': fail(m.code); break;
+      case 'failed': fail(m.code, isPasted ? m.reason : undefined); break;
     }
   };
 

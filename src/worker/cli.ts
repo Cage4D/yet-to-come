@@ -1,4 +1,5 @@
 import { type Db, openDb } from '@/db';
+import { PASTE, pasteIsOn, setPaste, usedMs } from '@/db/paste';
 import { formatDay } from '@/shared/dates';
 import type { VisitEvent } from '@/shared/schema';
 import { claude } from '@/fix/agent';
@@ -12,7 +13,7 @@ import { keepAwake, tidy, visitorsLeft } from './queue';
 import { Sprites } from './sprites';
 import { createVisit, runVisit } from './visit';
 
-/** Owner commands, run on Home: pnpm ytc prepare <slug>, visit <slug>, fix <slug>, open <slug>, nightly, cleanup. */
+/** Owner commands, run on Home: pnpm ytc prepare <slug>, visit <slug>, fix <slug>, open <slug>, nightly, cleanup, paste on|off. */
 const [command, slug] = process.argv.slice(2);
 const started = Date.now();
 const tell = (line: string) => console.log(`${((Date.now() - started) / 1000).toFixed(1).padStart(6)} s  ${line}`);
@@ -20,6 +21,8 @@ const NAME = { past: 'Past', present: 'Present', future: 'Yet to Come' };
 
 function show({ type, payload: p }: VisitEvent) {
   switch (type) {
+    case 'install_step': return tell(`Installing: ${p.step}`);
+    case 'installed': return tell(`Installed in ${(p.ms / 1000).toFixed(1)} s, network blocked`);
     case 'forked': return tell(`A fresh copy, in ${(p.ms / 1000).toFixed(1)} s`);
     case 'ghost_started': return tell(`${NAME[p.ghost]}, on ${formatDay(p.clockDate)}`);
     case 'log': return console.log(`          | ${p.line}`);
@@ -39,7 +42,13 @@ async function alone<T>(db: Db, job: () => Promise<T>): Promise<T> {
 }
 
 async function main() {
-  const db = openDb(), sprites = new Sprites(loadKey());
+  const db = openDb();
+  if (command === 'paste') { // needs no key, so it works even if Fly doesn't answer
+    if (slug === 'on' || slug === 'off') setPaste(db, slug === 'on');
+    tell(`Pasting is ${pasteIsOn(db) ? 'on' : 'off'}. Used this month: ${(usedMs(db) / 60_000).toFixed(1)} of ${PASTE.monthMs / 60_000} minutes`);
+    return db.close();
+  }
+  const sprites = new Sprites(loadKey());
   if (command === 'prepare' && slug) {
     const done = await alone(db, () => prepare(db, sprites, slug, tell));
     tell(`Ready. Checkpoint ${done.checkpointId}, today's code ${done.presentCommit.slice(0, 7)}, last release ${done.pastRef} (${done.pastRule})`);
@@ -84,7 +93,7 @@ async function main() {
     await alone(db, () => tidy(db, sprites));
     tell(`Deleted ${left} Ghosts`);
   } else {
-    console.error('Use: pnpm ytc prepare <slug> | visit <slug> | fix <slug> | open <slug> | nightly | cleanup');
+    console.error('Use: pnpm ytc prepare <slug> | visit <slug> | fix <slug> | open <slug> | nightly | cleanup | paste on|off');
     process.exitCode = 1;
   }
   db.close();

@@ -31,6 +31,10 @@ a.ytc-button { display: inline-flex; align-items: center; text-decoration: none;
 .ytc-stone pre { margin-inline: 0; overflow-wrap: anywhere; }
 .ytc-stone pre span { display: inline-block; max-width: 100%; }
 @media (max-width: 640px) { .ytc-stone h2 { font-size: 20px; } }
+/* Long words stay inside the carved border, and never run off the bottom of the stone. */
+.ytc-stone-long > div { left: 26.5%; right: 25%; }
+.ytc-stone-long h2, .ytc-stone-long pre, .ytc-stone-long p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.ytc-stone-long pre span { display: inline; }
 
 /* Ledger rows hold more words than other lists, so they use the page's full column. */
 .ledger-rows { max-width: 860px; }

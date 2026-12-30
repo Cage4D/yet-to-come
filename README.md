@@ -2,7 +2,7 @@
 
 Developers can see what will break in their project next Christmas, so they can fix it today.
 
-**It's a personal agent that lives on a [Sprite](https://fly.io/sprites).** It checks my side projects, finds what will break by next Christmas, and writes a fix for me to read. Anyone can also call it on a sample project and watch.
+**It's a personal agent that lives on a [Sprite](https://fly.io/sprites).** It checks my side projects, finds what will break by next Christmas, and writes a fix for me to read. Anyone can also call it on a sample project, or paste a link to a public GitHub project, and watch.
 
 **Try it:** https://ytc-home-caehq.sprites.app (no account needed)
 
@@ -79,6 +79,7 @@ flowchart LR
 - **A fresh copy for each visit.** Home forks a checkpoint of Template, runs the visit there and deletes the copy.
 - **No internet.** Network access is blocked before any tests run, so a failed download can't look like a broken test.
 - **Project code never runs on Home.** The machines that run it hold no key, login or connector.
+- **A pasted project gets a clean machine of its own.** It installs with only GitHub and npm reachable and install scripts off. The network is blocked before its tests run.
 - **GitHub without a key.** The agent opens pull requests through the Sprites GitHub connector, so no GitHub token is stored on any of the machines.
 
 ### The agent
@@ -117,7 +118,7 @@ pnpm typecheck
 
 ## What it can't do yet
 
-- Visits work for prepared Node projects only. You can't type in your own repo.
+- Visits work for Node projects only. A pasted project must be public, use Vitest, Jest or node:test, and have an npm or pnpm lockfile if it installs anything. It gets 3 minutes, and each visitor gets 2 a day.
 - Python results can be read, but Python projects can't be installed yet.
 - Go programs ignored the moved clock when we tried them.
 - Tests that need a database or another service are left out.

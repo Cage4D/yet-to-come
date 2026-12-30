@@ -30,6 +30,11 @@ describe('components', () => {
     const s = html(<Gravestone project="p" breaksOn={null} file="a.js" line={3} code={null} />);
     expect(s).not.toContain('Wake up'); expect(text(s)).toContain('Breaks by Christmas 2027'); expect(text(s)).toContain('No fix yet.');
   });
+  it('keeps long names inside the border, and leaves the sample as it was designed', () => {
+    const long = html(<Gravestone project="owner/name" breaksOn={null} file="a/b.js" line={3} code={null} />);
+    expect(long).toContain('ytc-stone-long'); expect(long).toContain('owner/<wbr/>name'); expect(text(long)).toContain('a/b.js, line 3');
+    expect(html(<Gravestone project="humbug-coupons" breaksOn="2027-06-30" file="src/offer.js" line={3} code="const ENDS_ON = new Date(Date.UTC(2027, 5, 30));" />)).not.toContain('ytc-stone-long');
+  });
   it('says so when a person opened the pull request', () => {
     const at = (openedBy: 'agent' | 'hand') => text(html(<FixView summary="s" diff={{ removed: [], added: [] }} openedBy={openedBy}
       proof={{ visitId: 'v', testCount: 6, all: true, futureDate: '2027-12-25', days: { count: 13, from: '2027-06-30', to: '2028-06-24' } }} pullRequestUrl="https://github.com" writtenBy="agent" writtenAt="2026-12-28T10:00:00Z" />));

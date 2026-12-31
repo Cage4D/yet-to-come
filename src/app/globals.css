@@ -59,3 +59,6 @@ a.ytc-button { display: inline-flex; align-items: center; text-decoration: none;
 .ytc-ghost .ytc-row-plain { cursor: default; }
 .ytc-ghost[data-status='active'] .ytc-row-plain { color: inherit; }
 .ytc-row-plain h3 { margin: 0; }
+
+/* These are the site's own colours. "only" asks browsers not to repaint them in their dark mode. */
+:root { color-scheme: only light; }

@@ -22,7 +22,7 @@ const withoutScroll = (script: string) => script
 const withoutLoading = (script: string) => script
   .replace(/const target = [\s\S]*?const rtA = .*\n/, '').replace(/\/\/ Unpacked away[\s\S]*?(?=const load = )/, '').replace(/  const t = await (new T\.TextureLoader|picture)\(.*\n/, '')
   .replace(/\/\/ If the graphics chip[\s\S]*?(?=function size\(\))/, '').replace(/  rtA\.setSize\(.*\n|  detail = pr;\n/, '').replace(/  sharpness\(\);\n(?=  \/\/ very wide)/, '').replace(/  for \(const f of \[snow, dust, \.\.\.falls\]\).*\n/, '')
-  .replace(/join\.uniforms\.b\.value = rt[BP]\.texture; /g, '').replace('gl.setRenderTarget(rtP)', 'gl.setRenderTarget(rtB)').replace(/await get\(later\)\)[\s\S]*?ready = true;/, '').replace('END, quality: () => quality,', 'END,');
+  .replace(/join\.uniforms\.b\.value = rt[BP]\.texture; /g, '').replace('gl.setRenderTarget(rtP)', 'gl.setRenderTarget(rtB)').replace(/await get\(later\)\)[\s\S]*?ready = true;/, '').replace('END, quality: () => quality,', 'END,').replace(/  await Promise\.all\(\[gl\.compileAsync.*\n/, '');
 
 describe('the approved home page', () => {
   it('has the same words and structure, plus the links and the live section', () => {

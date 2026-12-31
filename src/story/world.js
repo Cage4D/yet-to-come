@@ -471,6 +471,7 @@ try {
   const [data, tx] = await Promise.all([fetch('/art/clock.json').then(r => r.json()), get(first), document.fonts.load('40px Fell').catch(() => {}), document.fonts.load('18px FellText').catch(() => {}), document.fonts.load(CODE).catch(() => {})]);
   $('night').style.height = `calc(100vh * ${SCREENS + 1})`;
   build(tx, data); size(); $('still').after(gl.domElement); gl.domElement.setAttribute('aria-hidden', 'true');
+  await Promise.all([gl.compileAsync(A, camA), gl.compileAsync(screenScene, eye)]);   // the still picture stays up, and the page stays free, while the graphics code is prepared
   night = plan(); draw();
   gsap.fromTo(join.uniforms.wash, { value: 0 }, { value: 1, duration: calm ? .01 : 1.2, ease: 'power1.out', onStart: () => $('still').remove() });
   // the bedroom is ready; the other places load while you read

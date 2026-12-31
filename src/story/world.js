@@ -2,7 +2,6 @@
 // room -> road (Past) -> street (Present) -> works (Yet to Come) -> stone -> the same room, by day.
 import * as T from 'three';
 import gsap from 'gsap';
-import Lenis from 'lenis';
 T.ColorManagement.enabled = false;
 const $ = id => document.getElementById(id), TAU = Math.PI * 2;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -408,7 +407,7 @@ const RACE = 24;
 let shown = '';
 function dateText() { const d = new Date(from + Math.round(days * Math.min(1, s.race / RACE)) * DAY), t = fmt.format(d); if (t !== shown) { shown = t; $('d1').textContent = t; $('d2').textContent = d.getUTCFullYear(); } }
 // One timeline, moved only by scrolling: forwards, backwards, or left exactly where you stop.
-const END = 48.4, SCREENS = 12.45; let night, lenis, ready = false; const rests = [0, 8.4, 16.8, 31, 41.2, END];
+const END = 48.4, SCREENS = 12.45; let night, ready = false; const rests = [0, 8.4, 16.8, 31, 41.2, END];
 function plan() {
   const t = gsap.timeline({ paused: true, onUpdate: dateText });
   const show = (id, at) => t.fromTo(id, { autoAlpha: 0 }, { autoAlpha: 1, duration: .8, ease: 'none' }, at).fromTo(s, { veil: 0 }, { veil: 1, duration: .9, ease: 'none', immediateRender: false }, at - .2);
@@ -435,13 +434,17 @@ function plan() {
   return t;
 }
 const wanted = () => clamp(scrollY / ($('night').offsetHeight - H)) * END;
-let still = 0;
+let still = 0, jumping = false;
+// Cage, 31 December: the page scrolls by itself, and only the story is eased, once. A long jump fades instead of rushing through the night.
+function jump() { jumping = true; gsap.killTweensOf(join.uniforms.wash); gsap.timeline().to(join.uniforms.wash, { value: 0, duration: .15 }).add(() => { night.time(wanted()); jumping = false; }).to(join.uniforms.wash, { value: 1, duration: .3 }); }
 function follow(dt) {
   let to = wanted(); if (!ready) to = Math.min(to, 2.8);                       // never open the dial on a place that is still loading
   if (calm) { // no movement: six still pictures, changed with a short fade
     const near = rests.reduce((a, b) => Math.abs(b - to) < Math.abs(a - to) ? b : a); if (near === still || !ready) return; still = near;
     gsap.killTweensOf(join.uniforms.wash); gsap.timeline().to(join.uniforms.wash, { value: 0, duration: .2 }).add(() => night.time(near)).to(join.uniforms.wash, { value: 1, duration: .35 }); return; }
-  const now = night.time(), gap = to - now; night.time(Math.abs(gap) < .002 ? to : now + gap * Math.min(1, dt * 7));
+  if (jumping) return;
+  const now = night.time(), gap = to - now; if (ready && Math.abs(gap) > 8) return jump();
+  night.time(Math.abs(gap) < .002 ? to : now + gap * (1 - Math.exp(-dt * 9)));
 }
 
 try {
@@ -452,14 +455,16 @@ try {
   build(tx, data); size(); $('still').after(gl.domElement); gl.domElement.setAttribute('aria-hidden', 'true');
   night = plan(); draw();
   gsap.fromTo(join.uniforms.wash, { value: 0 }, { value: 1, duration: calm ? .01 : 1.2, ease: 'power1.out', onStart: () => $('still').remove() });
-  if (!calm) lenis = new Lenis({ autoRaf: false, lerp: .1 });
   // the bedroom is ready; the other places load while you read
   (async () => { const t = Object.assign(tx, await get(later)); buildRest(t); buildWorks(t, data); size(); for (const x of Object.values(t)) gl.initTexture(x);
-    for (const [a, c] of [[A, camA], [B, camB], [P, cam], [R, cam], [G, cam]]) gl.compile(a, c); ready = true; window.proof = { trains, night, draw, s, lenis, END, stop: () => gsap.ticker.remove(tick), wash: join.uniforms.wash }; })().catch(plain);
-  $('again').onclick = () => lenis ? lenis.scrollTo(0, { duration: 5, easing: x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2 }) : scrollTo(0, 0);
+    for (const [a, c] of [[A, camA], [B, camB], [P, cam], [R, cam], [G, cam]]) gl.compile(a, c); ready = true; window.proof = { trains, night, draw, s, END, stop: () => gsap.ticker.remove(tick), wash: join.uniforms.wash }; })().catch(plain);
+  let rewind; for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => rewind?.kill(), { passive: true });   // your own scrolling always wins
+  $('again').onclick = () => { if (calm) return scrollTo(0, 0); const at = { y: scrollY }; rewind = gsap.to(at, { y: 0, duration: 5, ease: 'power1.inOut', onUpdate: () => scrollTo(0, at.y) }); };
   addEventListener('resize', () => { if (stage.clientWidth !== W || stage.clientHeight !== H) { size(); draw(); } });
   if (!calm) addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { aim.x = e.clientX / W * 2 - 1; aim.y = 1 - e.clientY / H * 2; } });
-  const tick = (time, ms) => { lenis?.raf(time * 1000); const dt = Math.min(ms, 60) / 1000; if (document.hidden || scrollY > $('night').offsetHeight) return; follow(dt); draw(calm ? 0 : dt); };
+  const tick = (time, ms) => { const dt = Math.min(ms, 60) / 1000; if (document.hidden) return;
+    if (scrollY > $('night').offsetHeight) { if (ready && !calm && !jumping && night.time() !== END) { night.time(END); draw(0); } return; }   // out of sight: already at the morning for when you scroll back up
+    follow(dt); draw(calm ? 0 : dt); };
   gsap.ticker.add(tick); gsap.ticker.lagSmoothing(500, 33);
 } catch (err) { plain(err); }
 // no 3D: the same story as a plain page

@@ -12,7 +12,7 @@ export function LiveLog({ lines, live, label = 'What the tests printed', id }: P
     if (live && following.current && box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [lines, live]);
   return (
-    <pre className="ytc-log" id={id} ref={box} role="region" aria-label={label} tabIndex={0} data-lenis-prevent
+    <pre className="ytc-log" id={id} ref={box} role="region" aria-label={label} tabIndex={0}
       onScroll={({ currentTarget: b }) => { following.current = b.scrollHeight - b.scrollTop - b.clientHeight < 24; }}>
       {lines.map((line, i) => line.failed ? <b key={i}>{line.text}{'\n'}</b> : <span key={i}>{line.text}{'\n'}</span>)}
     </pre>

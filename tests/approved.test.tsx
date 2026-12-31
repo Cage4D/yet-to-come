@@ -12,6 +12,12 @@ const page = text(approved + 'index.html');
 const withoutClock = (script: string) => script
   .replace(/let home = .*\n/, '').replace(/ {2}\/\/ midnight\. .*\n/, '').replace(/spin: -?7, duration/, 'spin: 7, duration').replace('place: 2, spin: -7 ', 'place: 2 ').replace(/  if \(tall\) \{ const d = Math\.max[\s\S]*?(?=  if \(wall\) \{ wall\.position)/, '');
 
+/** Cage, 31 December 2026: scrolling is eased once, not twice, and a long jump fades. The timeline itself, plan(), is still compared word for word. */
+const withoutScroll = (script: string) => script
+  .replace("import Lenis from 'lenis';\n", '').replace('let night, lenis, ready', 'let night, ready').replace('draw, s, lenis, END', 'draw, s, END')
+  .replace(/let still = 0[\s\S]*?function follow\(dt\) \{/, 'function follow(dt) {').replace(/  if \(jumping\) return;\n/, '').replace(/  const now = night\.time\(\)[\s\S]*?(?=\}\n)/, '')
+  .replace(/  if \(!calm.*\) lenis = .*\n/, '').replace(/(  let rewind;.*\n)?  \$\('again'\)\.onclick = .*\n/, '').replace(/  const tick = [\s\S]*?(?=  gsap\.ticker\.add)/, '');
+
 describe('the approved home page', () => {
   it('has the same words and structure, plus the links and the live section', () => {
     const tidy = (html: string) => html
@@ -28,11 +34,11 @@ describe('the approved home page', () => {
   it('has the same styles, apart from where the art is served', () =>
     expect(text('src/story/night.css').replaceAll('url(/art/', 'url(art/')).toBe(page.match(/<style>\n([\s\S]*?)<\/style>/)![1]));
 
-  it('has the same story script, apart from how it loads and where the clock hangs', () => {
+  it('has the same story script, apart from how it loads, how it scrolls and where the clock hangs', () => {
     const ours = text('src/story/world.js')
-      .replace("import gsap from 'gsap';\nimport Lenis from 'lenis';\n", '').replace(', TAU', ', gsap = window.gsap, TAU')
-      .replace('`/art/', '`art/').replace("'/art/", "'art/").replace('if (!calm) lenis = new Lenis(', 'if (!calm && window.Lenis) lenis = new window.Lenis(');
-    expect(withoutClock(ours)).toBe(withoutClock(text(approved + 'world.js')));
+      .replace("import gsap from 'gsap';\n", '').replace(', TAU', ', gsap = window.gsap, TAU')
+      .replace('`/art/', '`art/').replace("'/art/", "'art/");
+    expect(withoutScroll(withoutClock(ours))).toBe(withoutScroll(withoutClock(text(approved + 'world.js'))));
   });
 
   it.each(readdirSync(approved + 'art'))('serves %s unchanged', (file) =>

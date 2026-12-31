@@ -16,12 +16,19 @@ let W = 1, H = 1, tall = false; const stage = $('stage');
 const gl = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 gl.outputColorSpace = T.LinearSRGBColorSpace;
 gl.autoClear = true; gl.setClearColor(0, 1);
-const target = () => new T.WebGLRenderTarget(2, 2, { samples: 4 });
-const rtA = target(), rtB = target();
+const target = samples => new T.WebGLRenderTarget(2, 2, { samples });
+const rtA = target(4), rtB = target(4), rtP = target(0);   // the road, street and stone have no hard model edges, so they skip the extra samples
 
 /* ---------- materials ---------- */
+// Unpacked away from the page's own thread, so scrolling never waits for a drawing. Older browsers use the plain loader.
+const picture = async (url, flipY) => {
+  try {
+    const t = new T.Texture(await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none', ...(flipY && { imageOrientation: 'flipY' }) }));
+    t.needsUpdate = true; return t;
+  } catch { return new T.TextureLoader().loadAsync(url); }
+};
 const load = async (n, aniso = 4) => {
-  const t = await new T.TextureLoader().loadAsync(`/art/${n}.webp`);
+  const t = await picture(`/art/${n}.webp`, n !== 'dial');
   t.colorSpace = T.NoColorSpace; t.anisotropy = aniso; t.premultiplyAlpha = true; if (n === 'dial') { t.flipY = false; t.needsUpdate = true; } return t;
 };
 // The drawings are shown exactly as drawn. Light only decides how much of them can be seen.
@@ -314,11 +321,22 @@ const screen = new T.Mesh(new T.PlaneGeometry(2, 2), join), screenScene = new T.
 /* ---------- each frame ---------- */
 const look = { x: 0, y: 0 }, aim = { x: 0, y: 0 }, v3 = new T.Vector3();
 let home = {}, there = {};
+// If the graphics chip can't keep up, the drawings are rendered a little smaller until it can. The words are never affected.
+let detail = 1, quality = 1, pace = 16, wait = 60, before = 0, misses = 0;
+function sharpness() {
+  for (const r of [rtA, rtB, rtP]) r.setSize(Math.round(W * detail * quality), Math.round(H * detail * quality));
+  for (const f of [snow, dust, ...falls]) if (f) f.material.uniforms.px.value = H * detail * quality / (HALF * 2);
+}
+function keepUp(ms) {
+  if (wait < 0 || ms > 250) return; pace += (ms - pace) * .06; if (wait-- > 0) return; wait = 45;
+  if (before && pace > before * .92) { before = 0; quality = Math.min(1, quality / .8); wait = ++misses < 3 ? 180 : -1; return sharpness(); }   // it made no difference, so something else is slow: put it back, and after three tries leave it
+  before = 0; if (pace < 21 || quality < .55) return; before = pace; quality *= .8; sharpness();
+}
 function size() {
   W = stage.clientWidth; H = stage.clientHeight; tall = W / H < 1.15;
   const pr = Math.min(devicePixelRatio || 1, small ? 1.6 : 1.75, Math.sqrt(3.4e6 / (W * H)));
   gl.setPixelRatio(pr); gl.setSize(W, H, false);
-  rtA.setSize(W * pr, H * pr); rtB.setSize(W * pr, H * pr);
+  detail = pr;
   camA.aspect = camB.aspect = W / H; camA.updateProjectionMatrix(); camB.updateProjectionMatrix();
   join.uniforms.asp.value = W / H; join.uniforms.res.value = H * pr; join.uniforms.tall.value = tall ? 1 : 0;
   const t = Math.tan(17.5 * Math.PI / 180) * 2;
@@ -328,7 +346,7 @@ function size() {
   home.cx = home.x + (4.95 - home.x) * k; home.cy = onScreen(6.35) + home.cr + .3;   // Cage, 28 December: always on top of the window, resting just above the curtain pole
   if (wall) { wall.position.set(home.cx, home.cy, .7); wall.scale.setScalar(home.cr / 159); }
   if (ghost) { ghost.position.set(tall ? 2.35 : 4.55, tall ? -3.1 : -1.75, 4); ghost.scale.setScalar(tall ? .7 : .92); }
-  for (const f of [snow, dust, ...falls]) if (f) f.material.uniforms.px.value = H * pr / t;
+  sharpness();
   // very wide screens see less height, so the edge of a drawing never shows
   cam.aspect = W / H; cam.fov = 2 * Math.atan(HALF * Math.min(1, 1.7 / cam.aspect)) * 180 / Math.PI; cam.updateProjectionMatrix();
   if (codeB) { const n = tall ? mix(.42, .8, clamp((W / H - .46) / .6)) : 1, z = tall ? mix(.5, .8, clamp((W / H - .46) / .6)) : 1; for (const c of [codeB, codeG]) { c.scale.set(n, tall ? 1.15 : 1, 1); c.material.uniforms.slim.value.set(z / n, z / c.scale.y, 1); } }
@@ -356,7 +374,7 @@ function drawPlace(n) {
   } else { sc = G; const k = s.still; cam.position.set(0, 0, glide(k, .24 + 4 + SHIFT, 0, -PACE * VOID, 0)); cam.lookAt(0, 0, -40);
     codeG.material.uniforms.on.value = 1 - ease(.74, .94, k); falls[2].material.uniforms.on.value = .8 * ease(.1, .6, k);
     stone.material.uniforms.seen.value = ease(.5, .95, s.still); }
-  gl.setRenderTarget(rtB); gl.render(sc, cam);
+  join.uniforms.b.value = rtP.texture; gl.setRenderTarget(rtP); gl.render(sc, cam);
 }
 function draw(dt = 0) {
   clockTime += dt;
@@ -394,7 +412,7 @@ function draw(dt = 0) {
     trains.forEach((t, i) => { const stuck = i === 1 || i === 4; t.angle = (t.angle ?? turn) + dt3 * (stuck ? 1 - ease(0, .15, s.crackd) : 1);
       for (const g of t.gs) for (const m of g.m) m.rotation.z = g.a0 + t.angle * t.speed * g.ratio; });
     ghost.material.uniforms.seen.value = s.ghost; ghost.visible = s.ghost > 0; dust.material.uniforms.t.value = clockTime; dust.material.uniforms.on.value = s.lamp * .5;
-    gl.setRenderTarget(rtB); gl.render(B, camB);
+    join.uniforms.b.value = rtB.texture; gl.setRenderTarget(rtB); gl.render(B, camB);
   }
   v3.set(home.cx, home.cy, .7).project(camA); u.c.value.set(v3.x / 2 + .5, v3.y / 2 + .5);
   u.r.value = s.iris <= 0 ? 0 : s.iris >= 1 ? 3 : Math.pow(s.iris, 1.6) * Math.hypot(W / H, 1) * .62; u.turn.value = s.iris * 1.1; u.veil.value = s.veil; u.burst.value = s.burst;
@@ -456,15 +474,19 @@ try {
   night = plan(); draw();
   gsap.fromTo(join.uniforms.wash, { value: 0 }, { value: 1, duration: calm ? .01 : 1.2, ease: 'power1.out', onStart: () => $('still').remove() });
   // the bedroom is ready; the other places load while you read
-  (async () => { const t = Object.assign(tx, await get(later)); buildRest(t); buildWorks(t, data); size(); for (const x of Object.values(t)) gl.initTexture(x);
-    for (const [a, c] of [[A, camA], [B, camB], [P, cam], [R, cam], [G, cam]]) gl.compile(a, c); ready = true; window.proof = { trains, night, draw, s, END, stop: () => gsap.ticker.remove(tick), wash: join.uniforms.wash }; })().catch(plain);
+  (async () => { const t = Object.assign(tx, await get(later)); const frame = () => new Promise(r => requestAnimationFrame(r)), places = [[A, camA, rtA], [B, camB, rtB], [P, cam, rtP], [R, cam, rtP], [G, cam, rtP]];
+    // one small job a frame, so the first scroll stays smooth
+    for (const n of later) { await frame(); gl.initTexture(t[n]); } await frame(); buildRest(t); await frame(); buildWorks(t, data); size();
+    for (const [a, c] of places) { await frame(); await gl.compileAsync(a, c); }
+    for (const [a, c, r] of places) { await frame(); const hidden = []; a.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } }); gl.setRenderTarget(r); gl.render(a, c); for (const o of hidden) o.visible = false; }
+    ready = true; window.proof = { trains, night, draw, s, END, quality: () => quality, stop: () => gsap.ticker.remove(tick), wash: join.uniforms.wash }; })().catch(plain);
   let rewind; for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => rewind?.kill(), { passive: true });   // your own scrolling always wins
   $('again').onclick = () => { if (calm) return scrollTo(0, 0); const at = { y: scrollY }; rewind = gsap.to(at, { y: 0, duration: 5, ease: 'power1.inOut', onUpdate: () => scrollTo(0, at.y) }); };
   addEventListener('resize', () => { if (stage.clientWidth !== W || stage.clientHeight !== H) { size(); draw(); } });
   if (!calm) addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { aim.x = e.clientX / W * 2 - 1; aim.y = 1 - e.clientY / H * 2; } });
   const tick = (time, ms) => { const dt = Math.min(ms, 60) / 1000; if (document.hidden) return;
     if (scrollY > $('night').offsetHeight) { if (ready && !calm && !jumping && night.time() !== END) { night.time(END); draw(0); } return; }   // out of sight: already at the morning for when you scroll back up
-    follow(dt); draw(calm ? 0 : dt); };
+    if (ready && !calm) keepUp(ms); follow(dt); draw(calm ? 0 : dt); };
   gsap.ticker.add(tick); gsap.ticker.lagSmoothing(500, 33);
 } catch (err) { plain(err); }
 // no 3D: the same story as a plain page

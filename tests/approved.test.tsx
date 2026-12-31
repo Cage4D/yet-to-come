@@ -18,6 +18,12 @@ const withoutScroll = (script: string) => script
   .replace(/let still = 0[\s\S]*?function follow\(dt\) \{/, 'function follow(dt) {').replace(/  if \(jumping\) return;\n/, '').replace(/  const now = night\.time\(\)[\s\S]*?(?=\}\n)/, '')
   .replace(/  if \(!calm.*\) lenis = .*\n/, '').replace(/(  let rewind;.*\n)?  \$\('again'\)\.onclick = .*\n/, '').replace(/  const tick = [\s\S]*?(?=  gsap\.ticker\.add)/, '');
 
+/** Cage, 31 December 2026: "it still lags". How the drawings load and at what sharpness they are drawn may differ. The drawings, light, camera and depth may not. */
+const withoutLoading = (script: string) => script
+  .replace(/const target = [\s\S]*?const rtA = .*\n/, '').replace(/\/\/ Unpacked away[\s\S]*?(?=const load = )/, '').replace(/  const t = await (new T\.TextureLoader|picture)\(.*\n/, '')
+  .replace(/\/\/ If the graphics chip[\s\S]*?(?=function size\(\))/, '').replace(/  rtA\.setSize\(.*\n|  detail = pr;\n/, '').replace(/  sharpness\(\);\n(?=  \/\/ very wide)/, '').replace(/  for \(const f of \[snow, dust, \.\.\.falls\]\).*\n/, '')
+  .replace(/join\.uniforms\.b\.value = rt[BP]\.texture; /g, '').replace('gl.setRenderTarget(rtP)', 'gl.setRenderTarget(rtB)').replace(/await get\(later\)\)[\s\S]*?ready = true;/, '').replace('END, quality: () => quality,', 'END,');
+
 describe('the approved home page', () => {
   it('has the same words and structure, plus the links and the live section', () => {
     const tidy = (html: string) => html
@@ -38,7 +44,8 @@ describe('the approved home page', () => {
     const ours = text('src/story/world.js')
       .replace("import gsap from 'gsap';\n", '').replace(', TAU', ', gsap = window.gsap, TAU')
       .replace('`/art/', '`art/').replace("'/art/", "'art/");
-    expect(withoutScroll(withoutClock(ours))).toBe(withoutScroll(withoutClock(text(approved + 'world.js'))));
+    const story = (script: string) => withoutLoading(withoutScroll(withoutClock(script)));
+    expect(story(ours)).toBe(story(text(approved + 'world.js')));
   });
 
   it.each(readdirSync(approved + 'art'))('serves %s unchanged', (file) =>
